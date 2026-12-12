@@ -19,6 +19,10 @@ studio-android:
     cmake --preset android ${EACP:+-DCPM_eacp_SOURCE=$EACP}
     open -a "Android Studio" build-android/AndroidStudio
 
+# mode: open, serve (on $PORT, default 8000) or build.
+web mode="open":
+    tools/web.sh {{mode}}
+
 # udid is a devicectl UDID; defaults to pond.
 ios udid=device:
     COWS_DEVICE={{udid}} tools/ios.sh device

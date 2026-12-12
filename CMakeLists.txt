@@ -35,6 +35,12 @@ if (ANDROID)
             "minSdk selected by Cows" FORCE)
 endif ()
 
+# eacp sets wasm exceptions for its own subtree only; every object in the link needs them.
+if (EMSCRIPTEN)
+    add_compile_options(-fwasm-exceptions)
+    add_link_options(-fwasm-exceptions)
+endif ()
+
 find_package(eacp REQUIRED)
 
 list(APPEND CMAKE_MODULE_PATH "${eacp_SOURCE_DIR}/CMake")
@@ -119,7 +125,7 @@ if (APPLE AND NOT IOS)
     add_subdirectory(tools/Art)
 endif ()
 
-if (COWS_BUILD_TESTS AND NOT IOS AND NOT ANDROID)
+if (COWS_BUILD_TESTS AND NOT IOS AND NOT ANDROID AND NOT EMSCRIPTEN)
     enable_testing()
     add_subdirectory(Tests)
 endif ()
