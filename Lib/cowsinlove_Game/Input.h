@@ -12,7 +12,7 @@ struct Input final
     float walkAhead() const;
     float walkTurn() const;
     void setStick(float ahead, float turn);
-    void setPad(float ahead, float turn, bool jumping);
+    void setPad(float ahead, float turn, bool jumpHeld);
     void jump();
 
     bool walkingForward = false;
