@@ -35,14 +35,20 @@ constexpr auto fellTime = 2.f;
 
 constexpr auto searchingKeysText =
     "wasd / hjkl / arrows to walk  -  space to jump  -  m to "
-    "moo  -  drag to look  -  q to quit";
-constexpr auto foundKeysText = "you found her  -  q to quit";
+    "moo  -  drag to look";
+constexpr auto foundKeysText = "you found her";
 constexpr auto searchingTouchText =
     "find her  -  drag to look  -  moo for a hint  -  back for the menu";
 constexpr auto foundTouchText = "you found her";
 constexpr auto fellText = "back on your feet  -  mind the edge";
-constexpr auto menuKeysText = "enter to start  -  q to quit";
+constexpr auto menuKeysText = "enter to start";
 constexpr auto editorKeysText = "arrows to choose  -  esc for the menu";
+constexpr auto quitKeysText = "  -  q to quit";
+
+std::string keysText(const std::string& text, bool quits)
+{
+    return quits ? text + quitKeysText : text;
+}
 
 struct PadLabels final
 {
@@ -75,12 +81,12 @@ std::string searchingPadText(const PadLabels& labels)
            + " to moo  -  right stick to look  -  " + labels.pause + " to pause";
 }
 
-std::string menuText(Hints hints)
+std::string menuText(Hints hints, bool quits)
 {
     if (isGamepad(hints))
         return padLabels(hints).jump + " to start";
 
-    return hints == Hints::Touch ? "" : menuKeysText;
+    return hints == Hints::Touch ? "" : keysText(menuKeysText, quits);
 }
 
 std::string foundPadText(const PadLabels& labels)
@@ -89,20 +95,21 @@ std::string foundPadText(const PadLabels& labels)
            + labels.pause + " to pause";
 }
 
-std::string searchingText(Hints hints)
+std::string searchingText(Hints hints, bool quits)
 {
     if (isGamepad(hints))
         return searchingPadText(padLabels(hints));
 
-    return hints == Hints::Touch ? searchingTouchText : searchingKeysText;
+    return hints == Hints::Touch ? searchingTouchText
+                                 : keysText(searchingKeysText, quits);
 }
 
-std::string foundText(Hints hints)
+std::string foundText(Hints hints, bool quits)
 {
     if (isGamepad(hints))
         return foundPadText(padLabels(hints));
 
-    return hints == Hints::Touch ? foundTouchText : foundKeysText;
+    return hints == Hints::Touch ? foundTouchText : keysText(foundKeysText, quits);
 }
 
 Vec2 ground(Vec3 point)
@@ -324,13 +331,14 @@ std::string editorText(Hints hints)
     return hints == Hints::Touch ? "" : editorKeysText;
 }
 
-std::string footerText(const Game& game, const std::string& hint, Hints hints)
+std::string
+    footerText(const Game& game, const std::string& hint, Hints hints, bool quits)
 {
     if (game.state == Game::State::Menu)
-        return menuText(hints);
+        return menuText(hints, quits);
 
     if (game.state == Game::State::Found)
-        return foundText(hints);
+        return foundText(hints, quits);
 
     if (game.isPartnersAnswerShowing())
         return hint;
@@ -338,6 +346,6 @@ std::string footerText(const Game& game, const std::string& hint, Hints hints)
     if (game.justFell())
         return fellText;
 
-    return searchingText(hints);
+    return searchingText(hints, quits);
 }
 } // namespace Cows

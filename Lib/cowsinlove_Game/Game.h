@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Level.h"
+#include "UI/Overlay.h"
 
 #include <cstdint>
 #include <string>
@@ -111,7 +112,10 @@ constexpr bool isGamepad(Hints hints)
     return hints != Hints::Keys && hints != Hints::Touch;
 }
 
-std::string footerText(const Game& game, const std::string& hint, Hints hints);
+std::string footerText(const Game& game,
+                       const std::string& hint,
+                       Hints hints,
+                       bool quits = canQuit);
 
 std::string editorText(Hints hints);
 } // namespace Cows

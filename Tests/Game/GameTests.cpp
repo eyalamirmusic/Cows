@@ -194,7 +194,7 @@ auto tMenuFirst = test("Game/startsInTheMenuAndStartMovesOn") = []
 
     game.start();
     check(game.state == Game::State::Searching);
-    check(footerText(game, "", Hints::Keys) != "enter to start  -  q to quit");
+    check(footerText(game, "", Hints::Keys, true) != "enter to start  -  q to quit");
 };
 
 auto tMenuPauses = test("Game/theMenuPausesAndReturnsToTheSameState") = []
@@ -205,7 +205,8 @@ auto tMenuPauses = test("Game/theMenuPausesAndReturnsToTheSameState") = []
 
     game.openMenu();
     check(game.state == Game::State::Menu);
-    check(footerText(game, "", Hints::Keys) == "enter to start  -  q to quit");
+    check(footerText(game, "", Hints::Keys, true) == "enter to start  -  q to quit");
+    check(footerText(game, "", Hints::Keys, false) == "enter to start");
     check(footerText(game, "", Hints::Xbox) == "A to start");
     check(footerText(game, "", Hints::Touch).empty());
 

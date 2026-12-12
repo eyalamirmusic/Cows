@@ -110,16 +110,33 @@ auto tFooter = test("Ending/footerText") = []
         auto game = Game {};
         game.reset(3);
         game.start();
-        check(footerText(game, "hint", expected.hints) == expected.searching);
+        check(footerText(game, "hint", expected.hints, true) == expected.searching);
 
         game.sinceMoo = mooAnswerDelay + 1.f;
         check(game.isPartnersAnswerShowing());
-        check(footerText(game, "hint", expected.hints) == "hint");
+        check(footerText(game, "hint", expected.hints, true) == "hint");
 
         game.state = Game::State::Found;
         check(!game.isPartnersAnswerShowing());
-        check(footerText(game, "hint", expected.hints) == expected.found);
+        check(footerText(game, "hint", expected.hints, true) == expected.found);
     }
+};
+
+auto tFooterWithoutQuit = test("Ending/footerNamesNoQuitWhereTheAppCannotQuit") = []
+{
+    auto game = Game {};
+    game.reset(3);
+    game.start();
+    check(footerText(game, "", Hints::Keys, false)
+          == "wasd / hjkl / arrows to walk  -  space to jump  -  m to moo  -  "
+             "drag to look");
+    check(footerText(game, "", Hints::Touch, false)
+          == footerText(game, "", Hints::Touch, true));
+    check(footerText(game, "", Hints::Xbox, false)
+          == footerText(game, "", Hints::Xbox, true));
+
+    game.state = Game::State::Found;
+    check(footerText(game, "", Hints::Keys, false) == "you found her");
 };
 
 auto tGamepadHints = test("Ending/isGamepad") = []
