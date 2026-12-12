@@ -338,8 +338,9 @@ then on.
 
 ## Build Commands
 
-eacp is fetched by CPM (`CMake/Findeacp.cmake`) at a `jp/develop/<date>.<n>` tag of
-`eyalamirmusic/eacp`: develop plus one commit per open eacp pull request of Jamie's.
+eacp is fetched by CPM (`CMake/Findeacp.cmake`) at a pinned commit of
+`eyalamirmusic/eacp`'s develop (today 4c42f99: the web fixes, the Vulkan 1.1
+fallbacks and `GPUView::setRenderScale`).
 To build against the local checkout instead (usually ahead of `develop`):
 
 ```bash
