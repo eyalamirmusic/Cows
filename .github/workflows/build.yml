@@ -10,8 +10,13 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# CCACHE_DEPEND: ccache hashes the source and the include files the compiler's
+# own dependency output names (-MD, /showIncludes) instead of running the
+# preprocessor a second time, so a miss costs the compile and nothing more.
+# eacp's and MakeASound's CI run the same way.
 env:
   CPM_SOURCE_CACHE: ${{ github.workspace }}/.cpm
+  CCACHE_DEPEND: '1'
 
 jobs:
   build:
@@ -21,12 +26,15 @@ jobs:
         include:
           - name: macOS
             os: macos-latest
+            cache-key: macos
             cmake-flags: ''
           - name: Windows MSVC
             os: windows-latest
+            cache-key: windows-msvc-x64
             cmake-flags: ''
           - name: Linux Clang
             os: ubuntu-latest
+            cache-key: linux-clang
             cmake-flags: '-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++'
 
     name: ${{ matrix.name }}
@@ -59,6 +67,35 @@ jobs:
           path: .cpm
           key: cpm-${{ runner.os }}-${{ hashFiles('CMake/Find*.cmake') }}-${{ steps.cpm.outputs.key }}
 
+      # The ccache action's binary install unpacks ccache's zip with `unzip`
+      # through Git's sh, which newer Windows images no longer ship
+      # (hendrikmuhs/ccache-action#487): a stand-in runs Windows' own bsdtar.
+      - name: Provide unzip for the compiler cache install
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          if command -v unzip; then exit 0; fi
+          shim="$(cygpath -u "$RUNNER_TEMP")/unzip-shim"
+          mkdir -p "$shim"
+          # shellcheck disable=SC2016 # $1 and $3 belong to the shim
+          printf '#!/bin/sh\nexec /c/Windows/System32/tar.exe -xf "$1" -C "$3"\n' \
+            > "$shim/unzip"
+          chmod +x "$shim/unzip"
+          cygpath -w "$shim" >> "$GITHUB_PATH"
+
+      # A ccache per compiler, kept in the Actions cache. Only a push to develop
+      # saves, and the eviction keeps each saved cache to what that build
+      # touched; every other run restores develop's. The Windows image's
+      # Strawberry Perl ccache is old, so Windows installs ccache's own release.
+      - name: Set up the compiler cache
+        uses: hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d # v1.2.24
+        with:
+          key: ${{ matrix.cache-key }}
+          max-size: 1G
+          evict-old-files: job
+          install: ${{ runner.os == 'Windows' && 'binary' || 'detect' }}
+          save: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
+
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
@@ -78,8 +115,16 @@ jobs:
         with:
           arch: x64
 
+      # ccache launches every compile, Objective-C++ included on macOS. Windows
+      # embeds debug info in each object (/Z7): the /Zi default's one PDB per
+      # target is something no per-object cache can restore.
       - name: Configure
-        run: cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug -DEACP_CI_BUILD=ON ${{ matrix.cmake-flags }}
+        run: >
+          cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug -DEACP_CI_BUILD=ON -DMAKEASOUND_CI_BUILD=ON
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          ${{ runner.os == 'macOS' && '-DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache' || '' }}
+          ${{ runner.os == 'Windows' && '-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded' || '' }}
+          ${{ matrix.cmake-flags }}
 
       - name: Build
         run: cmake --build build
@@ -119,6 +164,7 @@ jobs:
           -DCMAKE_OSX_ARCHITECTURES=arm64
           -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO
           -DEACP_CI_BUILD=ON
+          -DMAKEASOUND_CI_BUILD=ON
 
       - name: Build
         run: cmake --build build-ios --config Debug --target Cows -- -sdk iphonesimulator
@@ -158,8 +204,18 @@ jobs:
           sudo apt-get install -y ninja-build
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION"
 
+      - name: Set up the compiler cache
+        uses: hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d # v1.2.24
+        with:
+          key: android-arm64
+          max-size: 1G
+          evict-old-files: job
+          save: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
+
       - name: Configure
-        run: cmake --preset android "-DCOWS_NDK=$NDK_VERSION" -DCMAKE_BUILD_TYPE=Debug -DEACP_CI_BUILD=ON -DEACP_ANDROID_STUDIO=OFF
+        run: >
+          cmake --preset android "-DCOWS_NDK=$NDK_VERSION" -DCMAKE_BUILD_TYPE=Debug -DEACP_CI_BUILD=ON -DMAKEASOUND_CI_BUILD=ON -DEACP_ANDROID_STUDIO=OFF
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
       - name: Build
         run: cmake --build --preset android

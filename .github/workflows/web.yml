@@ -24,10 +24,24 @@ jobs:
       group: ${{ github.workflow }}-${{ github.ref }}
       cancel-in-progress: true
     env:
+      CCACHE_DEPEND: '1'
+      CCACHE_COMPILERCHECK: string:emscripten-7.0.0
       EMSCRIPTEN_VERSION: 7.0.0
 
     steps:
       - uses: actions/checkout@v6
+
+      # em++ is a script emsdk writes afresh on every run, so ccache's default
+      # compiler check, its modification time, would miss every object;
+      # CCACHE_COMPILERCHECK names the release instead. Keep the two versions
+      # above in step. Only a push to develop saves, as in Build.
+      - name: Set up the compiler cache
+        uses: hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d # v1.2.24
+        with:
+          key: web-emscripten
+          max-size: 1G
+          evict-old-files: job
+          save: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
 
       # eacp and MakeASound are fetched by branch, and CPM never refetches a
       # cached branch, so the key carries the commits those branches are at.
@@ -67,8 +81,12 @@ jobs:
             ~/emsdk/upstream/emscripten/cache/ports
             ~/emsdk/upstream/emscripten/cache/sysroot/lib/wasm32-emscripten/libemdawnwebgpu-*
 
+      # The preset keeps eacp's local default, unity off for per-file
+      # compile_commands entries; CI builds unity like every other job.
       - name: Configure
-        run: cmake --preset web
+        run: >
+          cmake --preset web -DEACP_CI_BUILD=ON -DMAKEASOUND_CI_BUILD=ON
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
       - name: Build
         run: cmake --build --preset web

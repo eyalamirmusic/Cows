@@ -372,6 +372,11 @@ the top `CMakeLists.txt`, for Clang and GCC; MSVC does not fuse): a seed must
 generate the same level on every platform, and FMA changes the low bits the level
 generator's placement hinges on. `LevelGeneratorTests` checks the hashes.
 
+CI builds every dependency that supports it as a unity build, through each one's
+own CI switch on every job (`-DEACP_CI_BUILD=ON` for eacp, Miro and ESIMD,
+`-DMAKEASOUND_CI_BUILD=ON` for MakeASound); local builds and the presets keep
+unity off, for per-file `compile_commands.json` entries.
+
 iOS: `tools/ios.sh sim [shot.png]` builds `build-ios/` and runs it on the "Cows iPhone"
 simulator; `tools/ios.sh device` signs with `COWS_TEAM` (default: Jamie's Personal Team) and runs it on the phone.
 
