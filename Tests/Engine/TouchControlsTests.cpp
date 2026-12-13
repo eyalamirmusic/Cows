@@ -232,8 +232,9 @@ auto tPinchZooms = test("TouchControls/pinchZooms") = []
     check(phone.lookX == 0.f);
 };
 
-auto tNoTouchScreenOnMacOS =
-    test("TouchControls/noTouchScreenOnMacOS") = [] { check(!touchScreen); };
+auto tNoTouchControlsOnTheDesktop =
+    test("TouchControls/noTouchControlsOnTheDesktop") = []
+{ check(!Graphics::primaryPointerIsTouch()); };
 
 auto tTouchesArePointers = test("TouchControls/touchesArePointers") = []
 {

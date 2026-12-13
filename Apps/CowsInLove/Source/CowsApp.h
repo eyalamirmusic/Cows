@@ -27,6 +27,8 @@ struct CowsApp final
     RootView root;
     CowsView scene;
     Footer footer;
+    // iOS, Android, and a phone's or a tablet's browser; asked once, at launch.
+    bool showsTouchControls = Graphics::primaryPointerIsTouch();
     TouchControls touchControls;
     Menu menu;
     Editor dressEditor;

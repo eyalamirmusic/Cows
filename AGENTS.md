@@ -110,8 +110,11 @@ under `Apps/CowsInLove/`.
     `ControlEvent` (`UI/ControlEvent.h`: steer, jump, moo, restart, look,
     zoom or pause), and shows Again when `showAgain`;
     a `View` for input only, drawn by `draw(Hud&)`; eacp's `View` touch
-    events feed it multi-touch and its safe area places it. `touchScreen`
-    (iOS, Android) decides whether it is on screen at all
+    events feed it multi-touch and its safe area places it. `CowsApp`'s
+    `showsTouchControls`, eacp's `Graphics::primaryPointerIsTouch()` asked
+    once at launch (iOS, Android, and on the web a browser whose primary
+    pointer is coarse: a phone or a tablet, not a desktop, touch screen or
+    not), decides whether it is on screen at all
 - `Lib/cowsinlove_AudioEngine/SamplePlayer` — plays a mono float sample through
   the output device, mixed as panned, pitched, muffled voices; the device is
   opened with MakeASound (`CMake/FindMakeASound.cmake`, miniaudio underneath),
@@ -240,7 +243,9 @@ under `Apps/CowsInLove/`.
   `--es` extras and the `debug.com.cowsinlove.play.env` property
 - `Apps/CowsInLove/Web/index.html` — the web build's page, copied next to
   `Cows.js`: hands the canvas to eacp, sets `?COWS_*` query parameters in the
-  program's environment, and says so when the browser has no WebGPU
+  program's environment, and says so when the browser has no WebGPU; on a
+  phone the page neither scrolls, zooms nor selects, so every finger is
+  eacp's (`viewport-fit=cover`, its safe area read by eacp)
 - `Apps/CowsInLove/Source/Templates` — the level templates (`meadowTemplate`,
   `meadowRavineTemplate`: the segment lists and lengths)
 - `Apps/CowsInLove/Source/Stages` — the content. A stage is a position in the
@@ -343,8 +348,9 @@ then on.
 ## Build Commands
 
 eacp is fetched by CPM (`CMake/Findeacp.cmake`) at a pinned commit of
-`eyalamirmusic/eacp`'s develop (today 4c42f99: the web fixes, the Vulkan 1.1
-fallbacks and `GPUView::setRenderScale`).
+`eyalamirmusic/eacp`'s develop (today 3577db6: the web fixes, the Vulkan 1.1
+fallbacks, `GPUView::setRenderScale`, and multi-touch, safe area and
+`primaryPointerIsTouch` on the web).
 To build against the local checkout instead (usually ahead of `develop`):
 
 ```bash
@@ -387,7 +393,9 @@ Emscripten from `$EMSDK`, `$EMSCRIPTEN_ROOT` or the `emcc` on PATH, see
 builds, then opens the page, serves it on `127.0.0.1:$PORT` (default 8000) or
 stops; `EACP=<path>` builds against a local eacp. The page is
 `build-web/Apps/CowsInLove/index.html`, with the wasm inside `Cows.js`; it needs
-a WebGPU browser (Chrome, Edge, Safari 26). `?COWS_SEED=3&COWS_DRESS=1` sets the
+a WebGPU browser (Chrome, Edge, Safari 26). A phone's or a tablet's browser
+gets the touch controls (Chrome's device emulation shows them after a
+reload). `?COWS_SEED=3&COWS_DRESS=1` sets the
 COWS_* settings. eacp keeps the app-support directory in IndexedDB, so
 `CowSkin.json` survives reloads.
 
