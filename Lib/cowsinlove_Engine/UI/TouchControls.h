@@ -9,8 +9,6 @@
 
 namespace Cows
 {
-constexpr auto touchScreen = Platform::isIOS() || Platform::isAndroid();
-
 // Each touch is its own pointer; the mouse is pointer 0.
 struct TouchControls final : Graphics::View
 {

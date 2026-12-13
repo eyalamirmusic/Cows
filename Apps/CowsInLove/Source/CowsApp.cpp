@@ -223,7 +223,7 @@ CowsApp::CowsApp()
                 each->showSelection = isGamepad(scene.hints);
     };
 
-    if (touchScreen)
+    if (showsTouchControls)
     {
         scene.pointerHints = Hints::Touch;
         scene.hints = Hints::Touch;
@@ -249,11 +249,11 @@ CowsApp::CowsApp()
         if (scene.getInputRecipient() != InputRecipient::Play)
             return;
 
-        if (touchScreen && !isGamepad(scene.hints))
+        if (showsTouchControls && !isGamepad(scene.hints))
             touchControls.draw(hud);
     };
 
-    if (touchScreen)
+    if (showsTouchControls)
         root.addSubview(touchControls);
 
     root.addSubview(menu);
