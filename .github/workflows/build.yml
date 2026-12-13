@@ -79,7 +79,7 @@ jobs:
           arch: x64
 
       - name: Configure
-        run: cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug -DEACP_CI_BUILD=ON ${{ matrix.cmake-flags }}
+        run: cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug -DEACP_CI_BUILD=ON -DMAKEASOUND_CI_BUILD=ON ${{ matrix.cmake-flags }}
 
       - name: Build
         run: cmake --build build
@@ -119,6 +119,7 @@ jobs:
           -DCMAKE_OSX_ARCHITECTURES=arm64
           -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO
           -DEACP_CI_BUILD=ON
+          -DMAKEASOUND_CI_BUILD=ON
 
       - name: Build
         run: cmake --build build-ios --config Debug --target Cows -- -sdk iphonesimulator
@@ -159,7 +160,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION"
 
       - name: Configure
-        run: cmake --preset android "-DCOWS_NDK=$NDK_VERSION" -DCMAKE_BUILD_TYPE=Debug -DEACP_CI_BUILD=ON -DEACP_ANDROID_STUDIO=OFF
+        run: cmake --preset android "-DCOWS_NDK=$NDK_VERSION" -DCMAKE_BUILD_TYPE=Debug -DEACP_CI_BUILD=ON -DMAKEASOUND_CI_BUILD=ON -DEACP_ANDROID_STUDIO=OFF
 
       - name: Build
         run: cmake --build --preset android

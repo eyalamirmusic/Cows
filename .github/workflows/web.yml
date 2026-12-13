@@ -67,8 +67,10 @@ jobs:
             ~/emsdk/upstream/emscripten/cache/ports
             ~/emsdk/upstream/emscripten/cache/sysroot/lib/wasm32-emscripten/libemdawnwebgpu-*
 
+      # The preset keeps eacp's local default, unity off for per-file
+      # compile_commands entries; CI builds unity like every other job.
       - name: Configure
-        run: cmake --preset web
+        run: cmake --preset web -DEACP_CI_BUILD=ON -DMAKEASOUND_CI_BUILD=ON
 
       - name: Build
         run: cmake --build --preset web
