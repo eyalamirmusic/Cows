@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cows In Love</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #f7c6d9;
+    font: 16px/1.4 ui-rounded, "Comic Neue", system-ui, sans-serif;
+    color: #5b2340;
+  }
+  #stage {
+    position: fixed;
+    inset: 0;
+  }
+  #canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+    outline: none;
+  }
+  #status {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+    white-space: pre-line;
+  }
+  #status[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="canvas"></canvas></div>
+<div id="status">Loading Cows In Love&hellip;</div>
+<script>
+(() =>
+{
+    const canvas = document.getElementById('canvas');
+    const status = document.getElementById('status');
+    const params = new URLSearchParams(location.search);
+
+    const say = text =>
+    {
+        status.textContent = text;
+        status.hidden = false;
+    };
+
+    if (!('gpu' in navigator))
+        return say('Cows In Love needs WebGPU, which this browser does not provide.\n'
+                   + 'Try a recent Chrome or Edge.');
+
+    // Any COWS_* query parameter (?COWS_SEED=3&COWS_STAGE=1) is set in the
+    // program's environment, as on the desktop.
+    const settings = [...params].filter(([name]) => name.startsWith('COWS_'));
+
+    // Window-Web.js gives the page canvas a tabindex once the window claims it.
+    new MutationObserver((_, observer) =>
+    {
+        if (!canvas.hasAttribute('tabindex'))
+            return;
+
+        status.hidden = true;
+        observer.disconnect();
+    }).observe(canvas, {attributes: true});
+
+    globalThis.Module = {
+        canvas,
+        preRun: [() =>
+        {
+            if (typeof ENV !== 'undefined')
+                for (const [name, value] of settings)
+                    ENV[name] = value;
+        }],
+        print: text => console.log(text),
+        printErr: text => console.error(text),
+        onExit: code => say(`Cows In Love quit (${code}). Reload to play again.`),
+        onAbort: reason => say(`Cows In Love stopped: ${reason}`),
+    };
+
+    const script = document.createElement('script');
+    script.src = 'Cows.js';
+    script.onerror = () => say('Could not load Cows.js: build the web target first.');
+    document.body.appendChild(script);
+})();
+</script>
+</body>
+</html>

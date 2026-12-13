@@ -1,0 +1,113 @@
+name: Web
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CPM_SOURCE_CACHE: ${{ github.workspace }}/.cpm
+
+# The web preset (Emscripten, WebGPU, Release) on every push and pull request,
+# its page kept as an artifact; develop, pushed or run by hand, deploys it to
+# GitHub Pages. Emscripten is installed as eacp's own web lanes install it:
+# emsdk at the release tag. Keep EMSCRIPTEN_VERSION in step with eacp's.
+jobs:
+  build:
+    name: Web Emscripten
+    runs-on: ubuntu-latest
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: true
+    env:
+      EMSCRIPTEN_VERSION: 7.0.0
+
+    steps:
+      - uses: actions/checkout@v6
+
+      # eacp and MakeASound are fetched by branch, and CPM never refetches a
+      # cached branch, so the key carries the commits those branches are at.
+      - name: CPM cache key
+        id: cpm
+        run: |
+          tag=$(sed -n 's/^set(COWS_EACP_TAG "\([^"]*\)".*/\1/p' CMake/Findeacp.cmake)
+          if [[ "$tag" =~ ^[0-9a-f]{40}$ ]]; then eacp=${tag:0:12}
+          else eacp=$(git ls-remote https://github.com/eyalamirmusic/eacp "$tag" | cut -c1-12); fi
+          tag=$(sed -n 's/^set(COWS_MAKEASOUND_TAG "\(.*\)" CACHE.*/\1/p' CMake/FindMakeASound.cmake)
+          if [[ "$tag" =~ ^[0-9a-f]{40}$ ]]; then mas=${tag:0:12}
+          else mas=$(git ls-remote https://github.com/eyalamirmusic/MakeASound "$tag" | cut -c1-12); fi
+          echo "key=$eacp-$mas" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: .cpm
+          key: cpm-Web-${{ hashFiles('CMake/Find*.cmake') }}-${{ steps.cpm.outputs.key }}
+
+      - name: Install Ninja and Emscripten
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+          git clone --depth 1 --branch "$EMSCRIPTEN_VERSION" https://github.com/emscripten-core/emsdk.git "$HOME/emsdk"
+          "$HOME/emsdk/emsdk" install "$EMSCRIPTEN_VERSION"
+          "$HOME/emsdk/emsdk" activate "$EMSCRIPTEN_VERSION"
+          echo "EMSDK=$HOME/emsdk" >> "$GITHUB_ENV"
+          "$HOME/emsdk/upstream/emscripten/em++" --version
+
+      # The emdawnwebgpu port eacp's GPU module uses, fetched and built on
+      # first use; fixed per release, so keyed on the release alone.
+      - name: Cache the Emscripten ports
+        uses: actions/cache@v4
+        with:
+          key: emscripten-ports-${{ env.EMSCRIPTEN_VERSION }}
+          path: |
+            ~/emsdk/upstream/emscripten/cache/ports
+            ~/emsdk/upstream/emscripten/cache/sysroot/lib/wasm32-emscripten/libemdawnwebgpu-*
+
+      - name: Configure
+        run: cmake --preset web
+
+      - name: Build
+        run: cmake --build --preset web
+
+      # The page and the program, its wasm inside, are the whole site.
+      - name: Gather the site
+        run: |
+          mkdir site
+          cp build-web/Apps/CowsInLove/index.html build-web/Apps/CowsInLove/Cows.js site/
+          ls -l site
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cows-web
+          path: site
+
+      - if: github.ref == 'refs/heads/develop' && github.event_name != 'pull_request'
+        uses: actions/configure-pages@v6
+
+      - if: github.ref == 'refs/heads/develop' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.ref == 'refs/heads/develop' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

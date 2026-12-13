@@ -24,8 +24,6 @@ endif ()
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/CMake")
 
 if (ANDROID)
-    list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/CMake/Android")
-
     # Play requires API 36; compileSdk matches so an older local SDK cannot slip in.
     set(COWS_ANDROID_TARGET_SDK 36 CACHE STRING "Android target/compile SDK")
     set(COWS_ANDROID_MIN_SDK 30 CACHE STRING "Oldest supported Android SDK")
@@ -35,6 +33,12 @@ if (ANDROID)
             "compileSdk selected by Cows" FORCE)
     set(EACP_ANDROID_MIN_SDK "${COWS_ANDROID_MIN_SDK}" CACHE STRING
             "minSdk selected by Cows" FORCE)
+endif ()
+
+# eacp sets wasm exceptions for its own subtree only; every object in the link needs them.
+if (EMSCRIPTEN)
+    add_compile_options(-fwasm-exceptions)
+    add_link_options(-fwasm-exceptions)
 endif ()
 
 find_package(eacp REQUIRED)
@@ -121,7 +125,7 @@ if (APPLE AND NOT IOS)
     add_subdirectory(tools/Art)
 endif ()
 
-if (COWS_BUILD_TESTS AND NOT IOS AND NOT ANDROID)
+if (COWS_BUILD_TESTS AND NOT IOS AND NOT ANDROID AND NOT EMSCRIPTEN)
     enable_testing()
     add_subdirectory(Tests)
 endif ()

@@ -2,6 +2,8 @@
 
 #include <NanoTest/NanoTest.h>
 
+#include <cstdint>
+
 using namespace nano;
 using namespace Cows;
 
@@ -15,6 +17,14 @@ Graphics::KeyEvent back(KeyEventType type, bool repeat = false)
     event.keyCode = Graphics::KeyCode::Back;
     event.type = type;
     event.isRepeat = repeat;
+    return event;
+}
+
+Graphics::KeyEvent key(std::uint16_t code)
+{
+    auto event = Graphics::KeyEvent {};
+    event.keyCode = code;
+    event.type = KeyEventType::Down;
     return event;
 }
 
@@ -67,6 +77,36 @@ auto tBackLeftIsPassedOn = test("RootKey/backEscapeLeavesIsPassedOn") = []
     check(root.escapes == 1);
     check(root.keysDown == 0);
     check(root.keysUp == 0);
+};
+
+auto tNativeQuits = test("RootKey/nativeAppsCanQuit") = [] { check(canQuit); };
+
+auto tQuitKeys = test("RootKey/qAndDeclinedEscapeQuit") = []
+{
+    auto root = Root {false};
+    auto quitsAsked = 0;
+    root.root.quits = true;
+    root.root.onQuit = [&quitsAsked] { ++quitsAsked; };
+
+    root.root.dispatchKeyEvent(key(Graphics::KeyCode::Q));
+    root.root.dispatchKeyEvent(key(Graphics::KeyCode::Escape));
+    check(quitsAsked == 2);
+    check(root.escapes == 1);
+    check(root.keysDown == 0);
+};
+
+auto tNoQuitPassesKeysOn = test("RootKey/withoutQuitQAndEscapeGoOn") = []
+{
+    auto root = Root {false};
+    auto quitsAsked = 0;
+    root.root.quits = false;
+    root.root.onQuit = [&quitsAsked] { ++quitsAsked; };
+
+    root.root.dispatchKeyEvent(key(Graphics::KeyCode::Q));
+    root.root.dispatchKeyEvent(key(Graphics::KeyCode::Escape));
+    check(quitsAsked == 0);
+    check(root.escapes == 1);
+    check(root.keysDown == 2);
 };
 
 auto tReleaseFollowsPress = test("RootKey/backReleaseFollowsItsPress") = []

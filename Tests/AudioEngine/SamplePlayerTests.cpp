@@ -141,8 +141,9 @@ auto tRenderPlaysTheMixOnce = test("SamplePlayer/renderPlaysTheMixOnce") = []
     player.play(constant(441, 1.f), {{0.f, 1.f, 1.f, -1.f, 0.f}});
 
     auto block = std::vector<float>(2 * 512, -1.f);
+    float* outputs[] = {block.data(), block.data() + 512};
     auto info = MakeASound::AudioCallbackInfo {};
-    info.outputBuffer = block.data();
+    info.outputChannels = outputs;
     info.numOutputs = 2;
     info.numSamples = 512;
 

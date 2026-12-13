@@ -56,11 +56,11 @@ void Input::setStick(float ahead, float turn)
     stickTurn = turn;
 }
 
-void Input::setPad(float ahead, float turn, bool jumping)
+void Input::setPad(float ahead, float turn, bool jumpHeld)
 {
     padAhead = ahead;
     padTurn = turn;
-    padJumping = jumping;
+    padJumping = jumpHeld;
 }
 
 void Input::jump()

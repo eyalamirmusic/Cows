@@ -30,7 +30,12 @@ struct Footer final
     static constexpr auto fontSize = 13.f;
 };
 
-// Back never quits: what onEscape declines goes on to the system.
+// A web page cannot close its tab. Workaround until eacp says whether Apps::quit
+// means anything on the platform.
+constexpr auto canQuit = !Platform::isWeb();
+
+// Back never quits: what onEscape declines goes on to the system. Where the app
+// cannot quit, q and Escape go on like any other key.
 struct RootView final : Graphics::View
 {
     void resized() override;
@@ -42,6 +47,8 @@ struct RootView final : Graphics::View
     std::function<void(const Graphics::KeyEvent&)> onKeyUp =
         [](const Graphics::KeyEvent&) {};
     std::function<bool()> onEscape = [] { return false; };
+    std::function<void()> onQuit = [] { Apps::quit(); };
+    bool quits = canQuit;
 
 private:
     void backKey(const Graphics::KeyEvent& event);

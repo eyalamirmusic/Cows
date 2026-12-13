@@ -66,5 +66,19 @@ if (APPLE AND NOT IOS)
     set_target_properties(Cows PROPERTIES OUTPUT_NAME "${COWS_DISPLAY_NAME}")
 endif ()
 
+# The game's own page, full window, beside the Cows.js eacp builds (and the
+# Cows.html it writes, its generic host page with an output pane).
+if (EMSCRIPTEN)
+    set(cows_web_page "${CMAKE_CURRENT_BINARY_DIR}/index.html")
+
+    add_custom_command(OUTPUT "${cows_web_page}"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CMAKE_CURRENT_SOURCE_DIR}/Web/index.html" "${cows_web_page}"
+            DEPENDS Web/index.html
+            VERBATIM)
+    add_custom_target(CowsWebPage DEPENDS "${cows_web_page}")
+    add_dependencies(Cows CowsWebPage)
+endif ()
+
 eacp_set_gui_subsystem(Cows)
 set_default_target_setting(Cows)

@@ -101,7 +101,8 @@ under `Apps/CowsInLove/`.
     reference it hands out stays good
   - `UI/Overlay` — `Footer` (the footer text, drawn through `Hud`), and
     `RootView` (q quits; Esc goes to `onEscape` first, quitting when it
-    declines)
+    declines); `canQuit` is false on the web, where neither quits and the
+    footer leaves out "q to quit"
   - `UI/TouchControls` — on-screen stick, Moo / Jump / Again, drag to look,
     pinch to zoom, and a back arrow in the top-left corner (under
     `topClearance`, in Searching and Found alike) that pauses into the menu;
@@ -237,6 +238,9 @@ under `Apps/CowsInLove/`.
 - `Apps/CowsInLove/Source/Main.cpp` — runs `CowsApp`. On Android eacp sets the
   COWS_* settings before `main()` in a debug build, from the launch intent's
   `--es` extras and the `debug.com.cowsinlove.play.env` property
+- `Apps/CowsInLove/Web/index.html` — the web build's page, copied next to
+  `Cows.js`: hands the canvas to eacp, sets `?COWS_*` query parameters in the
+  program's environment, and says so when the browser has no WebGPU
 - `Apps/CowsInLove/Source/Templates` — the level templates (`meadowTemplate`,
   `meadowRavineTemplate`: the segment lists and lengths)
 - `Apps/CowsInLove/Source/Stages` — the content. A stage is a position in the
@@ -338,8 +342,9 @@ then on.
 
 ## Build Commands
 
-eacp is fetched by CPM (`CMake/Findeacp.cmake`) at a `jp/develop/<date>.<n>` tag of
-`eyalamirmusic/eacp`: develop plus one commit per open eacp pull request of Jamie's.
+eacp is fetched by CPM (`CMake/Findeacp.cmake`) at a pinned commit of
+`eyalamirmusic/eacp`'s develop (today 4c42f99: the web fixes, the Vulkan 1.1
+fallbacks and `GPUView::setRenderScale`).
 To build against the local checkout instead (usually ahead of `develop`):
 
 ```bash
@@ -370,8 +375,20 @@ generator's placement hinges on. `LevelGeneratorTests` checks the hashes.
 iOS: `tools/ios.sh sim [shot.png]` builds `build-ios/` and runs it on the "Cows iPhone"
 simulator; `tools/ios.sh device` signs with `COWS_TEAM` (default: Jamie's Personal Team) and runs it on the phone.
 
+Web: `cmake --preset web` configures `build-web` (Emscripten, WebGPU, Release;
+Emscripten from `$EMSDK`, `$EMSCRIPTEN_ROOT` or the `emcc` on PATH, see
+`CMake/WebToolchain.cmake`) and `cmake --build --preset web` builds `Cows`.
+`tools/web.sh [open|serve|build]` (`just web [mode]`) configures if needed,
+builds, then opens the page, serves it on `127.0.0.1:$PORT` (default 8000) or
+stops; `EACP=<path>` builds against a local eacp. The page is
+`build-web/Apps/CowsInLove/index.html`, with the wasm inside `Cows.js`; it needs
+a WebGPU browser (Chrome, Edge, Safari 26). `?COWS_SEED=3&COWS_DRESS=1` sets the
+COWS_* settings. eacp keeps the app-support directory in IndexedDB, so
+`CowSkin.json` survives reloads.
+
 Shortcuts in the `justfile`: `just macos`, `just sim-ios [shot.png]`,
-`just ios [udid]` (defaults to pond), `just shot`, `just devices`, `just test`.
+`just ios [udid]` (defaults to pond), `just web [mode]`, `just shot`,
+`just devices`, `just test`.
 
 ## Rendering Rule
 
