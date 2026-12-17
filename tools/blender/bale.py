@@ -1,4 +1,4 @@
-# Usage: blender -b --factory-startup --python tools/blender/bale.py -- <out.mesh>
+# Exported to Lib/cowsinlove_Actors/Resources/bale.glb by blender_export_assets.
 # In makeBarrel's frame (axis along y from 0 to 1, radius 0.5), so the game reuses its matrices.
 
 import math
@@ -161,13 +161,12 @@ def build_tufts(rng):
 
 
 def main():
-    path = sys.argv[sys.argv.index("--") + 1]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     build_body()
     for middle in BANDS:
         build_band(middle)
     build_tufts(random.Random(SEED))
-    finish(path, MATERIALS, "bale")
+    finish(MATERIALS, "bale")
 
 
 main()

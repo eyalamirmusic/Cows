@@ -1,11 +1,11 @@
 #include "Props/PropMeshes.h"
-#include "MeshLoader/MeshBlob.h"
 
+#include <BlenderSupport/Extraction/MeshExtraction.h>
+#include <BlenderSupport/Import/GltfImporter.h>
 #include <ResEmbed/ResEmbed.h>
 
 #include <array>
 #include <map>
-#include <span>
 #include <string_view>
 
 namespace Cows
@@ -16,19 +16,19 @@ struct PropMesh final
 {
     Shape shape;
     std::string_view file;
-    std::string_view group;
+    std::string_view material;
 };
 
 constexpr std::array<PropMesh, 9> propMeshes {{
-    {Shape::BarnWall, "barn.mesh", "wall"},
-    {Shape::BarnTrim, "barn.mesh", "trim"},
-    {Shape::BarnRoof, "barn.mesh", "roof"},
-    {Shape::BarnWood, "barn.mesh", "wood"},
-    {Shape::BarnHay, "barn.mesh", "hay"},
-    {Shape::BarnMetal, "barn.mesh", "metal"},
-    {Shape::BarnTwine, "barn.mesh", "twine"},
-    {Shape::BaleStraw, "bale.mesh", "straw"},
-    {Shape::BaleTwine, "bale.mesh", "twine"},
+    {Shape::BarnWall, "barn.glb", "wall"},
+    {Shape::BarnTrim, "barn.glb", "trim"},
+    {Shape::BarnRoof, "barn.glb", "roof"},
+    {Shape::BarnWood, "barn.glb", "wood"},
+    {Shape::BarnHay, "barn.glb", "hay"},
+    {Shape::BarnMetal, "barn.glb", "metal"},
+    {Shape::BarnTwine, "barn.glb", "twine"},
+    {Shape::BaleStraw, "bale.glb", "straw"},
+    {Shape::BaleTwine, "bale.glb", "twine"},
 }};
 
 const PropMesh* findPropMesh(Shape shape)
@@ -40,36 +40,52 @@ const PropMesh* findPropMesh(Shape shape)
     return nullptr;
 }
 
-Vector<MeshGroup> readGroups(std::string_view file)
+Vector<BlenderSupport::ExtractedMesh>
+    importEmbeddedMeshesByMaterial(std::string_view file)
 {
     auto resource = ResEmbed::get(std::string(file), "Models");
-    return readMeshBlob(std::as_bytes(std::span {resource.data(), resource.size()}));
+    auto bytes = Span<const std::uint8_t> {resource.data(), resource.size()};
+
+    auto processing = BlenderSupport::MeshProcessing {};
+    processing.weldVertices = true;
+
+    auto imported = BlenderSupport::importGltf(bytes, {}, processing);
+
+    if (!imported.model)
+        return {};
+
+    return BlenderSupport::extractMeshes(*imported.model);
 }
 
-const Vector<MeshGroup>& groupsOf(std::string_view file)
+const Vector<BlenderSupport::ExtractedMesh>& getMeshesInFile(std::string_view file)
 {
     static const auto files = []
     {
-        auto read = std::map<std::string_view, Vector<MeshGroup>> {};
+        auto imported =
+            std::map<std::string_view, Vector<BlenderSupport::ExtractedMesh>> {};
 
         for (const auto& mesh: propMeshes)
-            if (!read.contains(mesh.file))
-                read.emplace(mesh.file, readGroups(mesh.file));
+            if (!imported.contains(mesh.file))
+                imported.emplace(mesh.file,
+                                 importEmbeddedMeshesByMaterial(mesh.file));
 
-        return read;
+        return imported;
     }();
 
     return files.at(file);
 }
 
-MeshData toMesh(const MeshGroup& group)
+MeshData convertToMeshData(const BlenderSupport::ExtractedMesh* extracted)
 {
     auto mesh = MeshData {};
 
-    for (auto index = 0; index < (int) group.positions.size(); ++index)
-        mesh.vertices.add({group.positions[index], group.normals[index]});
+    if (extracted == nullptr)
+        return mesh;
 
-    mesh.indices = group.indices;
+    for (auto index = 0; index < extracted->getNumVertices(); ++index)
+        mesh.vertices.add({extracted->positions[index], extracted->normals[index]});
+
+    mesh.indices = extracted->indices;
     return mesh;
 }
 } // namespace
@@ -82,6 +98,8 @@ bool isPropShape(Shape shape)
 MeshData makePropMesh(Shape shape)
 {
     const auto* mesh = findPropMesh(shape);
-    return toMesh(findGroup(groupsOf(mesh->file), mesh->group));
+    const auto& meshesInFile = getMeshesInFile(mesh->file);
+    return convertToMeshData(
+        BlenderSupport::findExtractedMesh(meshesInFile, mesh->material));
 }
 } // namespace Cows

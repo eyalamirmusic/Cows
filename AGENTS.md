@@ -26,11 +26,6 @@ under `Apps/CowsInLove/`.
   through a caller's `Measure`, shared `column`s — resolved to whole-point
   rects with `overflow` per node) and `Layout/FitToSize` (`largestPointSize`
   on a `fontSizeStep` grid)
-- `Lib/cowsinlove_MeshLoader/MeshLoader/MeshBlob` — `readMeshBlob` reads
-  the binary mesh blobs the Blender scripts write (format in
-  `tools/blender/README.md`) into `MeshGroup`s, one per material;
-  `findGroup`. Links only eacp-core; the game turns groups into `MeshData`
-  where it uses them
 - `Lib/cowsinlove_Engine` — knows nothing about cows. Include with the
   subdirectory: `#include "Render/Mesh.h"`.
   - `Render/Common.h` — `using namespace eacp` and `eacp::GPU`, included by all
@@ -165,19 +160,23 @@ under `Apps/CowsInLove/`.
     ridge and the loft, where she hides; the doorway, the ramp's top, the
     climb's top) and `barnReach` its size; every dimension lives in
     `Barn.cpp`, the numbers the mesh shares with the collision repeated at the
-    top of `tools/blender/barn.py` (keep them in step), which models it and writes it through `tools/prop-mesh.sh barn` to
-    `Resources/barn.mesh` (committed; builds never need Blender), embedded
-    and read once by `Props/PropMeshes` into one mesh per material: the
+    top of `tools/blender/barn.py` (keep them in step), which models it; the
+    build exports it to `Resources/barn.glb` (committed; builds never need
+    Blender), embedded and read once by `Props/PropMeshes` into one mesh per
+    material: the
     `Shape`s `BarnWall`, `BarnTrim`, `BarnRoof`, `BarnWood`, `BarnHay`,
     `BarnMetal`, `BarnTwine`, each placed once per barn with its colour. The
     barn's floor is a `Clearing` (`Props/Scenery`), where `GrassField` grows
     no grass. `Props/Meshes` — `contentMeshes(detail)` / `makeContentMesh`:
     the meshes `ShapeMeshes` leaves to the game, the cow's (`cowMeshes`) and
     the props'. `Props/PropMeshes` — the props modelled in Blender: one
-    table of `Shape` → embedded mesh blob and group
-    (`tools/blender/<prop>.py`, written by `tools/prop-mesh.sh <prop>` to
-    `Resources/<prop>.mesh`, each file read once), so another Blender prop is
-    its rows there, its `Shape`s and its `res_embed_add` file
+    table of `Shape` → embedded `.glb` and material
+    (`tools/blender/<prop>.py`, exported by EACPBlenderSupport's
+    `blender_export_assets` in `Lib/cowsinlove_Actors/CMakeLists.txt` to
+    `Resources/<prop>.glb`; each file imported once through `importGltf` and
+    `extractMeshes`, one mesh per material, vertices welded), so another
+    Blender prop is its rows there, its `Shape`s and its script in that
+    `blender_export_assets`'s `SOURCES`
   - `Props/Bale` — the round bale (`tools/blender/bale.py`, under 1,500
     triangles): a faceted drum with rounded shoulders, domed ends coiled in a
     spiral, three twine bands and a few loose straws, as `Shape::BaleStraw` and
@@ -293,7 +292,8 @@ under `Apps/CowsInLove/`.
   `Editor` (`openEditor(which)`); the camera orbits freely there (drag, right
   stick, touch drag), and Done, Esc and the controller's East / Start swing
   back to the menu. `CowsApp` saves `Settings` on every change
-- `tools/blender` — Blender scripts for meshes (`barn.py`); see its README
+- `tools/blender` — Blender scripts for meshes (`barn.py`, `bale.py`), exported
+  to `.glb` at build time where Blender is found; see its README
 - `tools/perf.sh` (`just perf`) and `tools/perf-stats.py` (`just perf-compare`)
   time the five scenarios and compare two builds; `tools/perf-sample.sh` takes
   `sample` call graphs that `tools/perf-sample-top.py` reduces to on-CPU
@@ -314,6 +314,8 @@ under `Apps/CowsInLove/`.
 - `Tests/Layout`, `Tests/Engine`, `Tests/AudioEngine`, `Tests/Actors`, `Tests/World`,
   `Tests/Game` — one NanoTest executable per library, and `Tests/CowsInLove`
   for the app's content; run with `ctest --test-dir build` or `just test`.
+  `PropMeshes/<prop>GlbMatchesItsScript` fails, without Blender, when a
+  committed `.glb` was not exported from its script as it stands.
   `Tests/Support` holds the shared `TestMain` and `SnapshotView`, which draws a
   `SurfaceBatch` (plus anything in `drawOpaque`) off-screen and saves
   `docs/shots/tests/<name>.png`; snapshot tests skip without a GPU
@@ -358,6 +360,13 @@ cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Debug -DCPM_eacp_SOURCE=$HOME/Code/ea
 cmake --build build
 open "build/Apps/CowsInLove/Cows In Love.app"
 ```
+
+EACPBlenderSupport (`CMake/FindEACPBlenderSupport.cmake`) is fetched by CPM
+at a pinned commit of `eyalamirmusic/EACPBlenderSupport`'s main (today
+b7f7f18). Cows links only its CPU library, `blender-support`, to import the
+props' `.glb` files, and uses its `blender_export_assets` to export them from
+`tools/blender` while building. `-DCPM_EACPBlenderSupport_SOURCE=<path>`
+builds a local checkout instead, as for eacp.
 
 Android: `cmake --preset android` (`CMakePresets.json`) configures
 `build-android` (Release, arm64-v8a, API 33) and writes the Android Studio
