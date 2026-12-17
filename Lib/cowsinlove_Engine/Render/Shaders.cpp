@@ -1,5 +1,7 @@
 #include "Render/Shaders.h"
-#include "Render/Shading.h"
+
+#include <BlenderSupportBlocks/Instances/InstanceTransform.h>
+#include <BlenderSupportBlocks/Shading/ToneCurve.h>
 
 using namespace Maths;
 
@@ -8,81 +10,43 @@ namespace Cows
 namespace
 {
 constexpr auto spotThreshold = 0.55f;
-
-Float3 transformed(const Float4x4& matrix, const Float3& point)
-{
-    return (matrix * float4(point, 1.f)).xyz();
-}
 } // namespace
 
-SkyShader::SkyShader()
-{
-    compile();
-}
-
-void SkyShader::define()
-{
-    auto position = vertexInput(&CornerVertex::position);
-    setPosition(float4(position, 1.f, 1.f));
-
-    auto screen = varying(position);
-    auto across = cameraRight * (screen.x() * lensScale.x());
-    auto along = cameraUp * (screen.y() * lensScale.y());
-    auto direction = normalize(cameraForward + across + along);
-
-    auto height = max(direction.y(), 0.f);
-    auto low = mix(horizonColor, skyColor, smoothstep(0.f, 0.2f, height));
-    auto sky = mix(low, zenithColor, smoothstep(0.15f, 1.f, height));
-
-    auto sunward = max(dot(direction, normalize(towardSun)), 0.f);
-    auto glow = pow(sunward, 10.f) * 0.08f + pow(sunward, 80.f) * 0.25f;
-    auto warm = float3(constant(1.f), 0.86f, 0.55f);
-
-    setFragment(float4(Shading::toDisplay(sky + warm * glow), 1.f));
-}
-
-SurfaceShader::SurfaceShader(int shadowTapsToUse, bool spottedToUse)
+SurfaceShader::SurfaceShader(bool spottedToUse)
     : spotted(spottedToUse)
 {
-    shadowTaps = shadowTapsToUse;
     compile();
 }
 
 void SurfaceShader::define()
 {
+    namespace Shading = Blocks::Shading;
+
+    auto attribute = [this](auto field)
+    { return instanceInput(field, Blocks::instanceAttributesSlot); };
+
     auto position = vertexInput(&Vertex::position);
     auto normal = vertexInput(&Vertex::normal);
+    auto instance = Blocks::pullInstanceTransform(*this);
 
-    auto model = float4x4(instanceInput(&SurfaceInstance::model0, 1),
-                          instanceInput(&SurfaceInstance::model1, 1),
-                          instanceInput(&SurfaceInstance::model2, 1),
-                          instanceInput(&SurfaceInstance::model3, 1));
-    auto pattern = float4x4(instanceInput(&SurfaceInstance::pattern0, 1),
-                            instanceInput(&SurfaceInstance::pattern1, 1),
-                            instanceInput(&SurfaceInstance::pattern2, 1),
-                            instanceInput(&SurfaceInstance::pattern3, 1));
-
-    auto normal0 = instanceInput(&SurfaceInstance::normal0, 1).xyz();
-    auto normal1 = instanceInput(&SurfaceInstance::normal1, 1).xyz();
-    auto normal2 = instanceInput(&SurfaceInstance::normal2, 1).xyz();
-
-    auto world = transformed(model, position);
-    auto worldNormal =
-        normal0 * normal.x() + normal1 * normal.y() + normal2 * normal.z();
-
-    setPosition(viewProjection * float4(world, 1.f));
+    auto world = instance.point(position);
+    setPosition(scene.camera.viewProjection * float4(world, 1.f));
 
     auto surface = varying(world);
-    auto surfaceNormal = normalize(varying(worldNormal));
-    auto color = varying(instanceInput(&SurfaceInstance::color, 1));
-    auto material = varying(instanceInput(&SurfaceInstance::material, 1));
-    auto mist = varying(instanceInput(&SurfaceInstance::mist, 1));
+    auto surfaceNormal = normalize(varying(instance.normal(normal)));
+    auto color = varying(attribute(&SurfaceAttributes::color));
+    auto material = varying(attribute(&SurfaceAttributes::material));
+    auto mist = varying(attribute(&SurfaceAttributes::mist));
 
     auto spots = constant(0.f);
 
     if (spotted)
     {
-        auto patternPosition = varying(transformed(pattern, position));
+        auto pattern = float4x4(attribute(&SurfaceAttributes::pattern0),
+                                attribute(&SurfaceAttributes::pattern1),
+                                attribute(&SurfaceAttributes::pattern2),
+                                attribute(&SurfaceAttributes::pattern3));
+        auto patternPosition = varying((pattern * float4(position, 1.f)).xyz());
         auto blotch = Shading::valueNoise(patternPosition * 1.8f) * 0.72f
                       + Shading::valueNoise(patternPosition * 4.6f) * 0.28f;
         auto edge = fwidth(blotch) + 0.004f;
@@ -93,40 +57,25 @@ void SurfaceShader::define()
     auto spotColor = float3(constant(0.012f), 0.011f, 0.014f);
     auto albedo = mix(color.xyz(), spotColor, spots);
 
-    auto lit = Shading::shade(*this,
-                              {albedo,
-                               surfaceNormal,
-                               surface,
-                               Shading::shadowAt(*this, surface, surfaceNormal),
-                               material.z(),
-                               material.w() * (1.f - spots * 0.4f)});
+    auto filter = Blocks::declareShadowFilter(*this);
+    auto keyVisibility =
+        Blocks::sampleShadow(*this, shadow, filter, surface, surfaceNormal);
+
+    auto lit = Shading::shadeStylised(scene.light.values(),
+                                      scene.camera.eyePosition,
+                                      {albedo,
+                                       surfaceNormal,
+                                       surface,
+                                       keyVisibility,
+                                       material.z(),
+                                       material.w() * (1.f - spots * 0.4f)});
 
     auto emission = material.y();
     auto glowing = lit * max(1.f - emission, 0.f) + color.xyz() * emission;
-    auto haze = Shading::hazeAt(eyePosition, surface) * mist;
-    auto shaded = mix(glowing, horizonColor, haze);
+    auto shaded = scene.applyHaze(glowing, surface, mist);
 
-    setFragment(float4(Shading::toDisplay(shaded), color.w()));
-}
-
-ShadowCasterShader::ShadowCasterShader()
-{
-    compile();
-}
-
-void ShadowCasterShader::define()
-{
-    auto position = vertexInput(&Vertex::position);
-    auto model = float4x4(instanceInput(&SurfaceInstance::model0, 1),
-                          instanceInput(&SurfaceInstance::model1, 1),
-                          instanceInput(&SurfaceInstance::model2, 1),
-                          instanceInput(&SurfaceInstance::model3, 1));
-
-    auto clip = lightViewProjection * (model * float4(position, 1.f));
-    setPosition(clip);
-
-    auto depth = varying(clip.z());
-    setFragment(float4(depth, 0.f, 0.f, 1.f));
+    setFragment(float4(
+        Blocks::applyToneCurve(Blocks::declareToneCurve(*this), shaded), color.w()));
 }
 
 GlowShader::GlowShader()
@@ -144,7 +93,7 @@ void GlowShader::define()
         (cameraRight * corner.x() + cameraUp * corner.y()) * centerAndSize.w();
     auto world = centerAndSize.xyz() + offset;
 
-    setPosition(viewProjection * float4(world, 1.f));
+    setPosition(camera.viewProjection * float4(world, 1.f));
 
     auto uv = varying(corner);
     auto tint = varying(color.xyz());
@@ -153,7 +102,7 @@ void GlowShader::define()
 
     auto distance = dot(uv, uv);
     auto falloff = exp(-distance * 4.5f) * (1.f - smoothstep(0.55f, 1.f, distance));
-    auto clear = 1.f - Shading::hazeAt(eyePosition, surface) * mist;
+    auto clear = 1.f - haze.amountAt(camera.eyePosition, surface) * mist;
 
     setFragment(float4(tint * (falloff * clear), falloff * clear));
 }

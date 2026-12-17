@@ -34,7 +34,7 @@ auto tPlainPlane = test("Ground/noGapsIsThePlane") = []
     for (auto index = 0; index < plane.indices.size(); ++index)
         check(ground.indices[index] == plane.indices[index]);
 
-    check(makeChasms(Level {}).lists[(int) Shape::Box].empty());
+    check(makeChasms(Level {}).getNumInstances(Shape::Box) == 0);
 };
 
 auto tCutOut = test("Ground/gapsAreCutOut") = []
@@ -56,7 +56,7 @@ auto tCutOut = test("Ground/gapsAreCutOut") = []
     }
 
     check(std::abs(area - (groundSize * groundSize - 600.f * 12.f)) < 1.f);
-    check(!makeChasms(level).lists[(int) Shape::Box].empty());
+    check(makeChasms(level).getNumInstances(Shape::Box) > 0);
 };
 
 auto tGrassTiles = test("Ground/grassKeepsOffGaps") = []

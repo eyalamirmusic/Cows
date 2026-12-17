@@ -11,19 +11,21 @@ auto tMakeInstancePacksColumns = test("Instances/makeInstancePacksColumns") = []
     auto model = Mat4::translation({1.f, 2.f, 3.f});
     auto material = Material {{0.2f, 0.4f, 0.6f}, 0.5f, 0.7f, 0.1f, 0.3f, 0.9f};
     auto instance = makeInstance(model, material);
+    const auto& transform = instance.transform;
+    const auto& attributes = instance.attributes;
 
-    check(instance.model3.x == 1.f);
-    check(instance.model3.y == 2.f);
-    check(instance.model3.z == 3.f);
-    check(instance.model3.w == 1.f);
-    check(instance.normal0.x == 1.f);
-    check(instance.color.x == 0.2f);
-    check(instance.color.w == 0.5f);
-    check(instance.material.x == 0.7f);
-    check(instance.material.y == 0.1f);
-    check(instance.material.z == 0.3f);
-    check(instance.material.w == 0.9f);
-    check(instance.pattern0.x == 1.f);
+    check(transform.model3.x == 1.f);
+    check(transform.model3.y == 2.f);
+    check(transform.model3.z == 3.f);
+    check(transform.model3.w == 1.f);
+    check(transform.normal0.x == 1.f);
+    check(attributes.color.x == 0.2f);
+    check(attributes.color.w == 0.5f);
+    check(attributes.material.x == 0.7f);
+    check(attributes.material.y == 0.1f);
+    check(attributes.material.z == 0.3f);
+    check(attributes.material.w == 0.9f);
+    check(attributes.pattern0.x == 1.f);
 };
 
 auto tBatchAccumulatesPerShape = test("Instances/batchAccumulatesPerShape") = []
@@ -35,9 +37,10 @@ auto tBatchAccumulatesPerShape = test("Instances/batchAccumulatesPerShape") = []
     batch.add(Shape::Sphere, instance);
     batch.add(Shape::Wedge, instance);
 
-    check(batch.lists[(int) Shape::Sphere].size() == 2);
-    check(batch.lists[(int) Shape::Wedge].size() == 1);
-    check(batch.lists[(int) Shape::Box].empty());
+    check(batch.getNumInstances(Shape::Sphere) == 2);
+    check(batch.getNumInstances(Shape::Wedge) == 1);
+    check(batch.getNumInstances(Shape::Box) == 0);
+    check(batch.lists.getNumMeshes() == shapeCount);
 };
 
 auto tBatchClears = test("Instances/batchClears") = []
@@ -50,8 +53,7 @@ auto tBatchClears = test("Instances/batchClears") = []
 
     batch.clear();
 
-    for (const auto& list: batch.lists)
-        check(list.empty());
+    check(batch.lists.getTotalInstances() == 0);
 };
 
 auto tMakeGlow = test("Instances/makeGlow") = []

@@ -3,7 +3,6 @@ nano_add_executable(EngineTests
         SOURCES
             EditorSnapshotTests.cpp
             FontCacheTests.cpp
-            FrustumTests.cpp
             HudSnapshotTests.cpp
             InstancesTests.cpp
             MenuSnapshotTests.cpp
@@ -14,7 +13,6 @@ nano_add_executable(EngineTests
             NoiseLatticeTests.cpp
             OrbitCameraTests.cpp
             PaletteTests.cpp
-            QualityGovernorTests.cpp
             RenderSnapshotTests.cpp
             TouchControlsTests.cpp
             ../Support/TestMain.cpp

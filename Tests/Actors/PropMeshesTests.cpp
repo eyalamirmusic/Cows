@@ -1,6 +1,5 @@
 #include <BlenderSupport/Extraction/MeshExtraction.h>
-#include <BlenderSupport/Import/GltfImporter.h>
-#include <ResEmbed/ResEmbed.h>
+#include <BlenderSupport/Files/BundledAssets.h>
 
 #include <NanoTest/NanoTest.h>
 
@@ -15,11 +14,9 @@ namespace
 void checkEmbeddedGlbHoldsExactlyTheseMaterials(
     const std::string& file, std::initializer_list<const char*> materials)
 {
-    auto resource = ResEmbed::get(file, "Models");
-    check(!resource.empty());
+    check(BlenderSupport::bundledAssetBytes(file).has_value());
 
-    auto bytes = eacp::Span<const std::uint8_t> {resource.data(), resource.size()};
-    auto imported = BlenderSupport::importGltf(bytes);
+    auto imported = BlenderSupport::importBundledGltf(file);
     check(imported.model.has_value());
 
     if (!imported.model)

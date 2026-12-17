@@ -32,20 +32,23 @@ struct Framing final
 
 void clearAroundStage(Level& level, Vec3 center, float reach)
 {
-    for (auto& list: level.batch.lists)
-    {
-        auto kept = Vector<SurfaceInstance> {};
+    auto kept = SurfaceBatch {};
 
-        for (const auto& instance: list)
+    for (auto mesh = 0; mesh < level.batch.lists.getNumMeshes(); ++mesh)
+    {
+        const auto& instances = level.batch.lists.instancesOf(mesh);
+
+        for (auto index = 0; index < instances.transforms.size(); ++index)
         {
-            auto at = Vec2 {instance.model3.x, instance.model3.z};
+            const auto& transform = instances.transforms[index];
+            auto at = Vec2 {transform.model3.x, transform.model3.z};
 
             if (distance(at, Vec2 {center.x, center.z}) > reach)
-                kept.add(instance);
+                kept.lists.add(mesh, transform, instances.attributes[index]);
         }
-
-        list = kept;
     }
+
+    level.batch = kept;
 }
 
 std::string outputPath(const std::string& name)

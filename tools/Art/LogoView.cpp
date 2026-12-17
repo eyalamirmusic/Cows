@@ -22,21 +22,11 @@ LogoView::LogoView(std::string_view text)
 
 void LogoView::render(Frame& frame)
 {
-    auto shadows = RenderPassDescriptor {};
-    shadows.clearColor = Graphics::Color {1.f, 1.f, 1.f};
-    frame.beginPass(shadowMap.texture, shadows);
-
     auto pass = frame.beginPass({background});
     auto aspect = (float) pass.targetWidth() / (float) pass.targetHeight();
     auto viewProjection = camera.projection(aspect) * camera.view();
 
-    titleShader.setLighting(lighting);
-    titleShader.viewProjection = viewProjection;
-    titleShader.lightViewProjection =
-        shadowMap.lightViewProjection(lighting.keyDirection, camera.target);
-    titleShader.eyePosition = camera.eye();
-    titleShader.time = time;
-    titleShader.shadowMap = shadowMap.texture;
+    titleShader.scene.set(lighting, viewProjection, camera.eye(), time);
     titleShader.placement = Mat4 {};
     titleShader.titleColor = Palette::linear(Palette::title);
 

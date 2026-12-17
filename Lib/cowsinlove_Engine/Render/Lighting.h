@@ -2,92 +2,86 @@
 
 #include "Render/Common.h"
 
+#include <BlenderSupportBlocks/Program/ComposedProgram.h>
+#include <BlenderSupportBlocks/Shading/SceneUniforms.h>
+#include <BlenderSupportBlocks/Shadows/ShadowMap.h>
+#include <BlenderSupportBlocks/Shadows/ShadowReceiver.h>
+
 namespace Cows
 {
-// All linear.
+Blocks::StylisedLight makeOriginalLight();
+Blocks::SkyGradient makeOriginalSky();
+// The mist fades into the sky's horizon.
+Blocks::Haze makeOriginalHaze(const Blocks::SkyGradient& sky);
+
+// The original's light, sky and mist, all linear.
 struct Lighting final
 {
-    Maths::Vec3 keyDirection = Maths::normalize(Maths::Vec3 {0.8f, 0.95f, 0.3f});
-    Maths::Vec3 keyColor {1.12f, 1.f, 0.84f};
-    Maths::Vec3 skyAmbient {0.3f, 0.45f, 0.62f};
-    Maths::Vec3 groundAmbient {0.1f, 0.16f, 0.05f};
-    Maths::Vec3 rimDirection = Maths::normalize(Maths::Vec3 {0.45f, 0.35f, -0.8f});
-    Maths::Vec3 rimColor {1.f, 0.82f, 0.5f};
-    Maths::Vec3 zenithColor {0.12f, 0.4f, 0.86f};
-    Maths::Vec3 skyColor {0.25f, 0.68f, 1.f};
-    Maths::Vec3 horizonColor {0.5f, 0.78f, 1.f};
+    Blocks::StylisedLight light = makeOriginalLight();
+    Blocks::SkyGradient sky = makeOriginalSky();
+    Blocks::Haze haze = makeOriginalHaze(sky);
+    Maths::Vec3 sunColour {1.f, 0.86f, 0.55f};
 };
 
-struct LightingUniforms
+// What every lit program of the scene reads, set once per pass.
+struct SceneUniforms final
 {
-    void setLighting(const Lighting& lighting)
+    void visit(ShaderVisitor& visitor)
     {
-        keyDirection = lighting.keyDirection;
-        keyColor = lighting.keyColor;
-        skyAmbient = lighting.skyAmbient;
-        groundAmbient = lighting.groundAmbient;
-        rimDirection = lighting.rimDirection;
-        rimColor = lighting.rimColor;
-        zenithColor = lighting.zenithColor;
-        skyColor = lighting.skyColor;
-        horizonColor = lighting.horizonColor;
+        camera.visit(visitor);
+        light.visit(visitor);
+        haze.visit(visitor);
+        EACP_GPU_FIELDS(visitor, time)
     }
 
-    void visitLighting(ShaderVisitor& visitor)
+    void set(const Lighting& lighting,
+             const Maths::Mat4& viewProjection,
+             const Maths::Vec3& eye,
+             float seconds)
     {
-        EACP_GPU_FIELDS(visitor,
-                        keyDirection,
-                        keyColor,
-                        skyAmbient,
-                        groundAmbient,
-                        rimDirection,
-                        rimColor,
-                        zenithColor,
-                        skyColor,
-                        horizonColor);
+        camera.set(viewProjection, eye);
+        light.set(lighting.light);
+        haze.set(lighting.haze);
+        time = seconds;
     }
 
-    Uniform<Float3> keyDirection;
-    Uniform<Float3> keyColor;
-    Uniform<Float3> skyAmbient;
-    Uniform<Float3> groundAmbient;
-    Uniform<Float3> rimDirection;
-    Uniform<Float3> rimColor;
-    Uniform<Float3> zenithColor;
-    Uniform<Float3> skyColor;
-    Uniform<Float3> horizonColor;
-};
-
-struct SceneUniforms : LightingUniforms
-{
-    void visitScene(ShaderVisitor& visitor)
+    // mist scales the haze: 0 for the sky's own things, which sit behind it.
+    Float3 applyHaze(const Float3& lit, const Float3& world, const Float& mist) const
     {
-        visitLighting(visitor);
-        EACP_GPU_FIELDS(visitor,
-                        viewProjection,
-                        lightViewProjection,
-                        eyePosition,
-                        time,
-                        shadowMap);
+        return haze.applyTo(lit, camera.eyePosition, world, mist);
     }
 
-    Uniform<Float4x4> viewProjection;
-    Uniform<Float4x4> lightViewProjection;
-    Uniform<Float3> eyePosition;
+    Blocks::CameraUniforms camera;
+    Blocks::StylisedLightUniforms light;
+    Blocks::HazeUniforms haze;
     Uniform<Float> time;
-    Uniform<Texture2D> shadowMap;
 };
 
-struct LitProgram
-    : ShaderProgram
-    , SceneUniforms
+// A scene program the key light's shadow falls on. Its shadow filter is the
+// blocksShadowFilter override (makeShadowFilterOverrides), and its colour
+// goes out through the blocksToneCurve override, left at the original's
+// soft shoulder.
+struct LitProgram : Blocks::ComposedProgram
 {
-    using ShaderProgram::ifThen;
-    using ShaderProgram::var;
+    void reflectMembers(ShaderVisitor& visitor) override
+    {
+        scene.visit(visitor);
+        shadow.visit(visitor);
+    }
 
-    static constexpr auto fullShadowTaps = 16;
+    void setUniforms(const Lighting& lighting,
+                     const Maths::Mat4& viewProjection,
+                     const Maths::Vec3& eye,
+                     float seconds,
+                     Blocks::ShadowMap& shadowMap)
+    {
+        scene.set(lighting, viewProjection, eye, seconds);
+        shadow.set(shadowMap);
+    }
 
-    // 4 where the GPU cannot spare the reads; set before compile().
-    int shadowTaps = fullShadowTaps;
+    SceneUniforms scene;
+    Blocks::ShadowReceiverUniforms shadow;
 };
+
+OverrideValues makeShadowFilterOverrides(Blocks::ShadowFilter filter);
 } // namespace Cows

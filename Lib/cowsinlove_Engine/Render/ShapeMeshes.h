@@ -7,15 +7,22 @@
 
 namespace Cows
 {
-// detail coarsens the solids only; content meshes keep the detail they were made at.
+// One mesh per Shape, at its getShapeIndex: what a SurfaceBatch draws with.
+// detail coarsens the solids only; content meshes keep the detail they were
+// made at.
 struct ShapeMeshes final
 {
     explicit ShapeMeshes(const std::function<MeshData(Shape)>& content,
                          float detail = 1.f);
 
-    const Mesh& operator[](Shape shape) const;
+    Span<const Blocks::GpuMesh> getMeshes() const { return meshes; }
+    Span<const Blocks::BoundingSphere> getBoundingSpheres() const
+    {
+        return boundingSpheres;
+    }
 
 private:
-    Vector<Mesh> meshes;
+    Vector<Blocks::GpuMesh> meshes;
+    Vector<Blocks::BoundingSphere> boundingSpheres;
 };
 } // namespace Cows

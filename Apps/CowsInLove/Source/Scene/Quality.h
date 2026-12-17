@@ -2,6 +2,7 @@
 
 #include "Terrain/Grass.h"
 
+#include <BlenderSupportBlocks/Shadows/ShadowMap.h>
 #include <Miro/Reflect.h>
 
 #include <array>
@@ -42,8 +43,8 @@ struct QualitySettings final
     bool quickGrassNoise = false;
     bool cheapGroundNoise = false;
 
-    int shadowTaps = 16;
-    int shadowResolution = 2048;
+    // Around the player: the only place a shadow falls that anyone sees.
+    Blocks::ShadowMapSettings shadows;
 };
 
 QualitySettings getSettingsForQuality(Quality quality);

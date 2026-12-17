@@ -1,7 +1,7 @@
 #include "Title/TitleShader.h"
 #include "Animation/Choreography.h"
 
-#include "Render/Shading.h"
+#include <BlenderSupportBlocks/Shading/ToneCurve.h>
 
 using namespace Maths;
 
@@ -26,29 +26,32 @@ void TitleShader::define()
     auto normal = vertexInput(&TitleVertex::normal);
     auto letter = vertexInput(&TitleVertex::letter);
 
-    auto angle = time * (twoPi / Choreography::titleWavePeriod) - letter * 0.55f;
+    auto angle =
+        scene.time * (twoPi / Choreography::titleWavePeriod) - letter * 0.55f;
     auto bob = float3(cos(angle) * 0.1f, sin(angle) * 0.18f, 0.f);
 
     auto world = transformed(placement, position + bob);
     auto worldNormal = (placement * float4(normal, 0.f)).xyz();
 
-    setPosition(viewProjection * float4(world, 1.f));
+    setPosition(scene.camera.viewProjection * float4(world, 1.f));
 
     auto surface = varying(world);
     auto surfaceNormal = normalize(varying(worldNormal));
 
     auto albedo = titleColor * (0.85f + 0.25f * surfaceNormal.y());
-    auto lit = Shading::shade(*this,
-                              {albedo,
-                               surfaceNormal,
-                               surface,
-                               constant(1.f),
-                               constant(0.15f),
-                               constant(1.f)});
+    auto lit = Blocks::Shading::shadeStylised(scene.light.values(),
+                                              scene.camera.eyePosition,
+                                              {albedo,
+                                               surfaceNormal,
+                                               surface,
+                                               constant(1.f),
+                                               constant(0.15f),
+                                               constant(1.f)});
 
     auto candy = lit + titleColor * 0.22f;
+    auto hazed = scene.applyHaze(candy, surface, constant(1.f));
 
     setFragment(
-        float4(Shading::toDisplay(Shading::withHaze(*this, candy, surface)), 1.f));
+        float4(Blocks::applyToneCurve(Blocks::declareToneCurve(*this), hazed), 1.f));
 }
 } // namespace Cows

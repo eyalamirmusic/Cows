@@ -18,7 +18,7 @@ auto tSkyInstances = test("Sky/addsSunCloudsAndHills") = []
 
     SkyDecor::addClouds(batch, 0.f, {});
     SkyDecor::addHills(batch, {});
-    check(!batch.lists[(int) Shape::Sphere].empty());
+    check(batch.getNumInstances(Shape::Sphere) > 0);
 };
 
 auto tSkySnapshot = test("Sky/snapshot") = []

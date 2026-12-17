@@ -1,15 +1,18 @@
 #include "Terrain/TerrainShaders.h"
 
-#include "Render/Shading.h"
+#include "Render/NoiseLattice.h"
+
+#include <BlenderSupportBlocks/Shading/ToneCurve.h>
 
 using namespace Maths;
 
 namespace Cows
 {
-GroundShader::GroundShader(int shadowTapsToUse, bool cheapNoiseToUse)
+namespace Shading = Blocks::Shading;
+
+GroundShader::GroundShader(bool cheapNoiseToUse)
     : cheapNoise(cheapNoiseToUse)
 {
-    shadowTaps = shadowTapsToUse;
     noise.sampling = latticeSampling;
     compile();
 }
@@ -17,15 +20,15 @@ GroundShader::GroundShader(int shadowTapsToUse, bool cheapNoiseToUse)
 void GroundShader::define()
 {
     auto position = vertexInput(&Vertex::position);
-    setPosition(viewProjection * float4(position, 1.f));
+    setPosition(scene.camera.viewProjection * float4(position, 1.f));
 
     auto world = varying(position);
     auto ground = world.xz();
     auto up = float3(constant(0.f), 1.f, 0.f);
 
-    auto broad = cheapNoise ? Shading::latticeNoise(noise, ground * 0.22f, 0)
+    auto broad = cheapNoise ? latticeNoise(noise, ground * 0.22f, 0)
                             : Shading::valueNoise(float3(ground * 0.22f, 0.5f));
-    auto fine = cheapNoise ? Shading::latticeNoise(noise, ground * 1.7f, 1)
+    auto fine = cheapNoise ? latticeNoise(noise, ground * 1.7f, 1)
                            : Shading::valueNoise(float3(ground * 1.7f, 2.5f));
     auto meadow = broad * 0.7f + fine * 0.3f;
 
@@ -41,20 +44,23 @@ void GroundShader::define()
     };
 
     auto contact = contactOf(firstContact) * contactOf(secondContact);
-    auto shadow = Shading::shadowAt(*this, world, up);
+    auto filter = Blocks::declareShadowFilter(*this);
+    auto keyVisibility = Blocks::sampleShadow(*this, shadow, filter, world, up);
     auto lit =
-        Shading::shade(*this,
-                       {albedo, up, world, shadow, constant(0.f), constant(0.05f)})
+        Shading::shadeStylised(
+            scene.light.values(),
+            scene.camera.eyePosition,
+            {albedo, up, world, keyVisibility, constant(0.f), constant(0.05f)})
         * contact;
+    auto hazed = scene.applyHaze(lit, world, constant(1.f));
 
     setFragment(
-        float4(Shading::toDisplay(Shading::withHaze(*this, lit, world)), 1.f));
+        float4(Blocks::applyToneCurve(Blocks::declareToneCurve(*this), hazed), 1.f));
 }
 
-GrassShader::GrassShader(int shadowTapsToUse, bool quickNoiseToUse)
+GrassShader::GrassShader(bool quickNoiseToUse)
     : quickNoise(quickNoiseToUse)
 {
-    shadowTaps = shadowTapsToUse;
     compile();
 }
 
@@ -93,6 +99,7 @@ void GrassShader::define()
     auto across = float3(cos(facing), 0.f, sin(facing));
     auto face = float3(-across.z(), 0.f, across.x());
 
+    const auto& time = scene.time;
     auto gust =
         sin(time * 1.7f + base.x() * 0.45f + base.z() * 0.25f + look.y() * 0.4f)
             * 0.5f
@@ -109,7 +116,7 @@ void GrassShader::define()
         + face * ((1.f - side * side) * curl * halfWidth)
         + float3(bend * 0.94f, along * height * (1.f - 0.2f * bend), bend * 0.33f);
 
-    setPosition(viewProjection * float4(world, 1.f));
+    setPosition(scene.camera.viewProjection * float4(world, 1.f));
 
     auto surface = varying(world);
     auto tip = varying(along);
@@ -120,15 +127,16 @@ void GrassShader::define()
     auto dryness = varying(dry);
 
     auto x = blade.x();
-    auto toEye = normalize(eyePosition - surface);
-    auto toLight = normalize(keyDirection);
+    const auto& eye = scene.camera.eyePosition;
+    auto toEye = normalize(eye - surface);
+    auto toLight = normalize(scene.light.towardKey);
 
     auto folded = faceDirection + acrossDirection * (x * blade.y());
     auto eyeSide = step(0.f, dot(folded, toEye)) * 2.f - 1.f;
     auto sided = folded * eyeSide;
     auto normal = normalize(sided + float3(constant(0.f), 1.6f, 0.f));
 
-    auto distance = length(eyePosition - surface);
+    auto distance = length(eye - surface);
     auto detail = 1.f - smoothstep(4.f, 14.f, distance);
 
     auto streaks =
@@ -157,21 +165,27 @@ void GrassShader::define()
     auto rootShade = 0.7f + 0.3f * smoothstep(0.f, 0.4f, tip);
     albedo = albedo * grain * rootShade;
 
-    auto shadow = Shading::shadowAt(*this, surface, normal);
+    auto filter = Blocks::declareShadowFilter(*this);
+    auto keyVisibility =
+        Blocks::sampleShadow(*this, shadow, filter, surface, normal);
     auto gloss = 0.1f + 0.2f * rib * detail;
-    auto lit = Shading::shade(
-        *this, {albedo, normal, surface, shadow, constant(0.5f), gloss});
+    auto lit = Shading::shadeStylised(
+        scene.light.values(),
+        eye,
+        {albedo, normal, surface, keyVisibility, constant(0.5f), gloss});
 
     auto behind = max(-dot(sided, toLight), 0.f);
     auto against = pow(max(dot(-toLight, toEye), 0.f), 4.f);
-    auto glow = (behind * 0.5f + against * 0.5f) * shadow * (0.3f + 0.7f * tip);
+    auto glow =
+        (behind * 0.5f + against * 0.5f) * keyVisibility * (0.3f + 0.7f * tip);
     auto pale =
         mix(tipColor, float3(constant(0.7f), 0.78f, 0.4f), 0.5f + 0.3f * dryness);
-    auto sheen =
-        pow(tip, 2.5f) * (0.2f + 0.8f * shade * shade) * (0.4f + 0.6f * shadow);
-    lit = lit + pale * keyColor * (glow * 0.5f + sheen * 0.45f);
+    auto sheen = pow(tip, 2.5f) * (0.2f + 0.8f * shade * shade)
+                 * (0.4f + 0.6f * keyVisibility);
+    lit = lit + pale * scene.light.keyColour * (glow * 0.5f + sheen * 0.45f);
+    auto hazed = scene.applyHaze(lit, surface, constant(1.f));
 
     setFragment(
-        float4(Shading::toDisplay(Shading::withHaze(*this, lit, surface)), 1.f));
+        float4(Blocks::applyToneCurve(Blocks::declareToneCurve(*this), hazed), 1.f));
 }
 } // namespace Cows

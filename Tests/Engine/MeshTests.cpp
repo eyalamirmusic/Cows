@@ -199,17 +199,6 @@ auto tBarrelPatch = test("Mesh/barrelPatchLiesOnTheBarrel") = []
     }
 };
 
-auto tRadius = test("Mesh/boundingRadiusReachesTheFurthestVertex") = []
-{
-    auto sphere = makeSphere(8, 12);
-    auto radius = boundingRadius(sphere);
-    check(std::abs(radius - 1.f) < 0.001f);
-
-    auto data = MeshData {};
-    data.vertices.add(Vertex {{3.f, 4.f, 0.f}, {0.f, 0.f, 1.f}});
-    check(boundingRadius(data) == 5.f);
-};
-
 auto tDetailed = test("Mesh/detailedCoarsensInFours") = []
 {
     check(detailed(48, 1.f) == 48);

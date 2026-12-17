@@ -4,7 +4,6 @@
 #include "Ending.h"
 #include "Props/Meshes.h"
 #include "Render/FrameProfile.h"
-#include "Render/Frustum.h"
 #include "Render/Palette.h"
 #include "Sky/SkyDecor.h"
 
@@ -70,11 +69,8 @@ constexpr auto tallEditorCowShare = 0.7f;
 // Upright, the camera sinks into the grass unless it looks down more.
 constexpr auto tallEditorPitch = 0.3f;
 
-constexpr auto fullScreenTriangle = std::to_array<CornerVertex>({
-    {{-1.f, -1.f}},
-    {{3.f, -1.f}},
-    {{-1.f, 3.f}},
-});
+// Where the shadow map centres, from the ground under the camera's target.
+constexpr Vec3 shadowFocusOffset {0.f, 1.2f, 0.5f};
 
 constexpr auto glowQuad = std::to_array<CornerVertex>({
     {{-1.f, -1.f}},
@@ -267,7 +263,7 @@ CowsView::CowsView(const QualityPreference& preference,
     : stages(std::move(stagesToPlay))
     , qualityPreference(preference)
     , shapes(makeContentMesh)
-    , ground(makePlane(groundSize))
+    , ground(Blocks::uploadMesh(makePlane(groundSize)))
     , cowParts(makeCowParts())
     , playerParts(cowParts)
     , cows(makeCouple())
@@ -277,7 +273,6 @@ CowsView::CowsView(const QualityPreference& preference,
     startAfter = startAfterSetting();
 
     setDepth(true);
-    skyShader.setVertices(fullScreenTriangle);
     glowShader.setVertices(glowQuad);
     setTitle(Ending::titleText);
     menuTitleWide = MenuTitle::makeWide();
@@ -317,10 +312,10 @@ void CowsView::applyQualityChoice()
     auto use = chooseQualityToUse(
         forcedQuality, qualityPreference.chosen, qualityPreference.measured);
     measuring = !use.has_value();
-    governor = QualityGovernor {};
+    governor = Blocks::QualityGovernor {};
     lastTimedFrame = Device::shared().lastFrameTimings().frameIndex;
 
-    auto tier = use.value_or((Quality) governor.level);
+    auto tier = use.value_or((Quality) governor.getLevel());
 
     if (!qualityReady || tier != quality)
         useQuality(tier);
@@ -337,20 +332,15 @@ void CowsView::useQuality(Quality chosen)
     grassDensity = settings.grass;
     auto detail = profileSettings().meshDetail.value_or(settings.meshDetail);
     shapes = ShapeMeshes {contentMeshes(detail), detail};
-    shadowMap.reset();
-    shadowMap.emplace(
-        profileSettings().shadowResolution.value_or(settings.shadowResolution));
 
-    surfaceShader.reset();
-    surfaceShader.emplace(settings.shadowTaps);
-    plainShader.reset();
-    plainShader.emplace(settings.shadowTaps, false);
-    translucentShader.reset();
-    translucentShader.emplace(settings.shadowTaps, false);
+    auto shadows = settings.shadows;
+    shadows.size = profileSettings().shadowResolution.value_or(shadows.size);
+    shadowMap.setSettings(shadows);
+
     groundShader.reset();
-    groundShader.emplace(settings.shadowTaps, settings.cheapGroundNoise);
+    groundShader.emplace(settings.cheapGroundNoise);
     grassShader.reset();
-    grassShader.emplace(settings.shadowTaps, settings.quickGrassNoise);
+    grassShader.emplace(settings.quickGrassNoise);
 
     auto blade = makeBlade(settings.bladeSegments);
     grassShader->setVertices(blade.vertices.data(), blade.vertices.size());
@@ -366,14 +356,14 @@ void CowsView::useQuality(Quality chosen)
 void CowsView::preparePipelines()
 {
     auto samples = sampleCount();
+    auto shadowed = makeShadowFilterOverrides(shadowMap.getSettings().filter);
 
     skyShader.prepare(skyPipeline(samples));
-    surfaceShader->prepare(solidPipeline(samples));
-    plainShader->prepare(solidPipeline(samples));
-    translucentShader->prepare(translucentPipeline(samples));
-    shadowCaster.prepare(shadowMap->pipeline());
-    groundShader->prepare(solidPipeline(samples));
-    grassShader->prepare(solidPipeline(samples, CullMode::None));
+    surfaceShader.prepare(solidPipeline(samples), shadowed);
+    plainShader.prepare(solidPipeline(samples), shadowed);
+    translucentShader.prepare(translucentPipeline(samples), shadowed);
+    groundShader->prepare(solidPipeline(samples), shadowed);
+    grassShader->prepare(solidPipeline(samples, CullMode::None), shadowed);
     titleShader.prepare(solidPipeline(samples));
     menuTitleShader.prepare(solidPipeline(samples));
     glowShader.prepare(glowPipeline(samples));
@@ -392,9 +382,9 @@ void CowsView::measureQuality()
     lastTimedFrame = timings.frameIndex;
 
     if (governor.addFrame(timings.milliseconds))
-        useQuality((Quality) governor.level);
+        useQuality((Quality) governor.getLevel());
 
-    if (governor.decided())
+    if (governor.hasDecided())
     {
         measuring = false;
         qualityPreference.measured = quality;
@@ -1172,7 +1162,7 @@ void CowsView::advanceStage()
 
 void CowsView::layTerrain()
 {
-    ground = Mesh {makeGround(game.level, groundSize)};
+    ground = Blocks::uploadMesh(makeGround(game.level, groundSize));
     chasms = makeChasms(game.level);
     grass.layOver(game.level);
 
@@ -1190,8 +1180,7 @@ void CowsView::render(Frame& frame)
         gatherInstances(elapsed);
     }
 
-    lightViewProjection =
-        shadowMap->lightViewProjection(lighting.keyDirection, groundFocus());
+    shadowMap.fitAround(lighting.light.towardKey, groundFocus() + shadowFocusOffset);
 
     {
         auto timed = FrameProfile::Scope {profile, Part::Shadows};
@@ -1201,7 +1190,7 @@ void CowsView::render(Frame& frame)
     auto timedScene = std::optional<FrameProfile::Scope> {};
     timedScene.emplace(profile, Part::Scene);
     auto sceneDescriptor = RenderPassDescriptor {};
-    sceneDescriptor.clearColor = displayColor(lighting.horizonColor);
+    sceneDescriptor.clearColor = displayColor(lighting.sky.horizonColour);
     if (profile.enabled)
         sceneDescriptor.label = "scene";
     auto pass = frame.beginPass(sceneDescriptor);
@@ -1217,23 +1206,18 @@ void CowsView::render(Frame& frame)
     framePortrait(aspect);
     auto viewProjection = camera.projection(aspect) * camera.view();
 
-    setSceneUniforms(*surfaceShader, viewProjection);
-    setSceneUniforms(*plainShader, viewProjection);
-    setSceneUniforms(*translucentShader, viewProjection);
-    setSceneUniforms(*groundShader, viewProjection);
-    setSceneUniforms(*grassShader, viewProjection);
-    setSceneUniforms(titleShader, viewProjection);
-    setSceneUniforms(menuTitleShader, viewProjection);
+    setSceneUniforms(viewProjection);
+    auto view = Blocks::Frustum::fromViewProjection(viewProjection);
 
     if (!profileSettings().skips("ground"))
         drawGround(pass);
     if (!profileSettings().skips("objects"))
     {
-        drawBatch(pass, *plainShader, chasms, viewProjection);
-        drawBatch(pass, *plainShader, backdropBatch, viewProjection);
-        drawBatch(pass, *plainShader, game.level.batch, viewProjection);
-        drawBatch(pass, *plainShader, game.level.moving, viewProjection);
-        drawBatch(pass, *surfaceShader, cowBatch, viewProjection);
+        drawBatch(pass, plainShader, chasms, view);
+        drawBatch(pass, plainShader, backdropBatch, view);
+        drawBatch(pass, plainShader, game.level.batch, view);
+        drawBatch(pass, plainShader, game.level.moving, view);
+        drawBatch(pass, surfaceShader, cowBatch, view);
     }
     if (!profileSettings().skips("grass"))
         drawGrass(pass, viewProjection);
@@ -1241,7 +1225,7 @@ void CowsView::render(Frame& frame)
     drawMenuTitle(pass, width, height);
     if (!profileSettings().skips("sky"))
         drawSky(pass, aspect);
-    drawBatch(pass, *translucentShader, heartBatch, viewProjection);
+    drawBatch(pass, translucentShader, heartBatch, view);
     if (!profileSettings().skips("glow"))
         drawGlows(pass, viewProjection);
     timedScene.reset();
@@ -1363,56 +1347,70 @@ Vec3 CowsView::groundFocus() const
     return {camera.target.x, 0.f, camera.target.z};
 }
 
-void CowsView::setSceneUniforms(SceneUniforms& uniforms, const Mat4& viewProjection)
+void CowsView::setSceneUniforms(const Mat4& viewProjection)
 {
-    uniforms.setLighting(lighting);
-    uniforms.viewProjection = viewProjection;
-    uniforms.lightViewProjection = lightViewProjection;
-    uniforms.eyePosition = camera.eye();
-    uniforms.time = elapsed;
-    uniforms.shadowMap = shadowMap->texture;
+    auto eye = camera.eye();
+    auto shadowed = std::array<LitProgram*, 5> {&surfaceShader,
+                                                &plainShader,
+                                                &translucentShader,
+                                                &*groundShader,
+                                                &*grassShader};
+
+    for (auto* program: shadowed)
+        program->setUniforms(lighting, viewProjection, eye, elapsed, shadowMap);
+
+    titleShader.scene.set(lighting, viewProjection, eye, elapsed);
+    menuTitleShader.scene.set(lighting, viewProjection, eye, elapsed);
 }
 
 void CowsView::drawShadows(Frame& frame)
 {
-    auto descriptor = RenderPassDescriptor {};
-    descriptor.clearColor = Graphics::Color {1.f, 1.f, 1.f};
-    descriptor.label = "shadows";
-
     if (profileSettings().skips("shadows"))
         return;
 
-    auto pass = frame.beginPass(shadowMap->texture, descriptor);
-    shadowCaster.lightViewProjection = lightViewProjection;
-    auto counted = FrameProfile::Pass::Shadows;
-    drawBatch(pass, shadowCaster, cowBatch, lightViewProjection, counted);
-    drawBatch(pass, shadowCaster, game.level.batch, lightViewProjection, counted);
-    drawBatch(pass, shadowCaster, game.level.moving, lightViewProjection, counted);
+    auto pass = shadowMap.beginCasterPass(frame, "shadows");
+    auto fromLight =
+        Blocks::Frustum::fromViewProjection(shadowMap.getLightViewProjection());
+
+    castShadows(pass, cowBatch, fromLight);
+    castShadows(pass, game.level.batch, fromLight);
+    castShadows(pass, game.level.moving, fromLight);
+}
+
+void CowsView::castShadows(RenderPass& pass,
+                           const SurfaceBatch& batch,
+                           const Blocks::Frustum& fromLight)
+{
+    prepareInstances(batch, fromLight, Blocks::InstanceData::TransformsOnly);
+    shadowCasters.draw(pass, shadowMap, shapes.getMeshes(), preparedInstances);
+    countPreparedInstances(FrameProfile::Pass::Shadows);
 }
 
 void CowsView::drawSky(RenderPass& pass, float aspect)
 {
-    auto halfHeight = std::tan(camera.verticalFieldOfView(aspect) * 0.5f);
-
-    skyShader.setLighting(lighting);
-    skyShader.cameraForward = camera.forward();
-    skyShader.cameraRight = camera.right();
-    skyShader.cameraUp = camera.up();
-    skyShader.lensScale = Vec2 {halfHeight * aspect, halfHeight};
+    skyShader.gradient.set(lighting.sky);
+    skyShader.setView(camera.forward(),
+                      camera.right(),
+                      camera.up(),
+                      camera.verticalFieldOfView(aspect),
+                      aspect);
     skyShader.towardSun =
         normalize(groundFocus() + SkyDecor::sunCenter - camera.eye());
-
-    pass.draw(skyShader);
+    skyShader.sunColour = lighting.sunColour;
+    skyShader.draw(pass);
 }
 
 void CowsView::drawGround(RenderPass& pass)
 {
+    if (!ground.isValid())
+        return;
+
     groundShader->noise = noiseLattice.texture;
     groundShader->firstContact = contacts[0];
     groundShader->secondContact = contacts[1];
 
-    pass.bind(*groundShader, ground.vertices);
-    pass.drawIndexed(ground.indices, ground.indexCount);
+    pass.bind(*groundShader, *ground.vertices);
+    pass.drawIndexed(*ground.indices, ground.indexCount, ground.indexFormat);
     FrameProfile::shared().drew(FrameProfile::Pass::Scene, 1, ground.indexCount / 3);
 }
 
@@ -1501,41 +1499,43 @@ void CowsView::drawGlows(RenderPass& pass, const Mat4& viewProjection)
     if (glows.empty())
         return;
 
-    glowShader.viewProjection = viewProjection;
+    glowShader.camera.set(viewProjection, camera.eye());
+    glowShader.haze.set(lighting.haze);
     glowShader.cameraRight = camera.right();
     glowShader.cameraUp = camera.up();
-    glowShader.eyePosition = camera.eye();
     glowShader.setInstances(1, glows.data(), glows.size());
 
     pass.drawInstanced(glowShader, glows.size());
 }
 
 void CowsView::drawBatch(RenderPass& pass,
-                         ShaderProgram& shader,
+                         SurfaceShader& shader,
                          const SurfaceBatch& batch,
-                         const Mat4& cullWith,
-                         FrameProfile::Pass counted)
+                         const Blocks::Frustum& view)
 {
-    for (auto index = 0; index < shapeCount; ++index)
-    {
-        const auto& mesh = shapes[(Shape) index];
+    prepareInstances(batch, view, Blocks::InstanceData::TransformsAndAttributes);
+    Blocks::drawInstances(pass, shader, shapes.getMeshes(), preparedInstances);
+    countPreparedInstances(FrameProfile::Pass::Scene);
+}
 
-        visible.clear();
+void CowsView::prepareInstances(const SurfaceBatch& batch,
+                                const Blocks::Frustum& cullWith,
+                                Blocks::InstanceData data)
+{
+    instanceStreams.prepare(batch.lists,
+                            shapes.getBoundingSpheres(),
+                            &cullWith,
+                            data,
+                            preparedInstances);
+}
 
-        for (const auto& instance: batch.lists[index])
-            if (instanceInView(cullWith, instance, mesh.radius))
-                visible.add(instance);
+void CowsView::countPreparedInstances(FrameProfile::Pass counted)
+{
+    auto meshes = shapes.getMeshes();
 
-        if (visible.empty())
-            continue;
-
-        shader.setInstances(1, visible.data(), visible.size());
-        pass.bind(shader, mesh.vertices);
-        shader.bindInstances(pass);
-        pass.drawIndexedInstanced(mesh.indices, mesh.indexCount, visible.size());
+    for (const auto& run: preparedInstances.runs)
         FrameProfile::shared().drew(
-            counted, (int) visible.size(), mesh.indexCount / 3);
-    }
+            counted, run.count, meshes[run.mesh].indexCount / 3);
 }
 
 } // namespace Cows

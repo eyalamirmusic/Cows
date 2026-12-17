@@ -25,12 +25,12 @@ bool finite(const Mat4& matrix)
 
 bool finite(const SurfaceBatch& batch)
 {
-    for (const auto& list: batch.lists)
-        for (const auto& instance: list)
-            for (const auto& column: {instance.model0,
-                                      instance.model1,
-                                      instance.model2,
-                                      instance.model3})
+    for (auto mesh = 0; mesh < batch.lists.getNumMeshes(); ++mesh)
+        for (const auto& transform: batch.lists.instancesOf(mesh).transforms)
+            for (const auto& column: {transform.model0,
+                                      transform.model1,
+                                      transform.model2,
+                                      transform.model3})
                 if (!std::isfinite(column.x) || !std::isfinite(column.y)
                     || !std::isfinite(column.z) || !std::isfinite(column.w))
                     return false;
@@ -40,12 +40,7 @@ bool finite(const SurfaceBatch& batch)
 
 int instanceCount(const SurfaceBatch& batch)
 {
-    auto count = 0;
-
-    for (const auto& list: batch.lists)
-        count += (int) list.size();
-
-    return count;
+    return batch.lists.getTotalInstances();
 }
 
 int posedCount(const Cow& cow, const Vector<CowPart>& parts, const CowPose& pose)

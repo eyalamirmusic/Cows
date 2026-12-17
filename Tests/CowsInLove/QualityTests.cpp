@@ -14,8 +14,8 @@ auto tHighIsTheGame = test("Quality/highIsTheGameAsDesigned") = []
     check(!high.cheapGroundNoise);
     check(!high.quickGrassNoise);
     check(high.bladeSegments == 5);
-    check(high.shadowTaps == 16);
-    check(high.shadowResolution == 2048);
+    check(high.shadows.filter == Blocks::ShadowFilter::Taps16);
+    check(high.shadows.size == 2048);
     check(high.renderScale == 1.f);
     check(high.meshDetail == 1.f);
     check(high.grass.tilesAround == design.tilesAround);
@@ -30,8 +30,10 @@ auto tLowerCostsLess = test("Quality/eachTierAsksNoMoreThanTheOneAbove") = []
     auto high = getSettingsForQuality(Quality::High);
 
     check(low.samples <= mid.samples && mid.samples <= high.samples);
-    check(low.shadowTaps <= mid.shadowTaps && mid.shadowTaps <= high.shadowTaps);
-    check(low.shadowResolution <= mid.shadowResolution);
+    check(low.shadows.filter <= mid.shadows.filter
+          && mid.shadows.filter <= high.shadows.filter);
+    check(low.shadows.size <= mid.shadows.size);
+    check(mid.shadows.size <= high.shadows.size);
     check(low.renderScale <= mid.renderScale);
     check(mid.renderScale <= high.renderScale);
     check(low.meshDetail <= mid.meshDetail);
@@ -48,7 +50,7 @@ auto tLowIsCheap = test("Quality/lowDropsMsaaAndTheFarGrass") = []
     auto low = getSettingsForQuality(Quality::Low);
     check(low.samples == 1);
     check(low.cheapGroundNoise);
-    check(low.shadowTaps == 4);
+    check(low.shadows.filter == Blocks::ShadowFilter::Taps4);
     check(low.grass.farShare == 0.f);
 };
 

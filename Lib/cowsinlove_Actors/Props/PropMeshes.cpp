@@ -1,8 +1,7 @@
 #include "Props/PropMeshes.h"
 
 #include <BlenderSupport/Extraction/MeshExtraction.h>
-#include <BlenderSupport/Import/GltfImporter.h>
-#include <ResEmbed/ResEmbed.h>
+#include <BlenderSupport/Files/BundledAssets.h>
 
 #include <array>
 #include <map>
@@ -43,13 +42,10 @@ const PropMesh* findPropMesh(Shape shape)
 Vector<BlenderSupport::ExtractedMesh>
     importEmbeddedMeshesByMaterial(std::string_view file)
 {
-    auto resource = ResEmbed::get(std::string(file), "Models");
-    auto bytes = Span<const std::uint8_t> {resource.data(), resource.size()};
-
     auto processing = BlenderSupport::MeshProcessing {};
     processing.weldVertices = true;
 
-    auto imported = BlenderSupport::importGltf(bytes, {}, processing);
+    auto imported = BlenderSupport::importBundledGltf(std::string(file), processing);
 
     if (!imported.model)
         return {};
@@ -75,19 +71,6 @@ const Vector<BlenderSupport::ExtractedMesh>& getMeshesInFile(std::string_view fi
     return files.at(file);
 }
 
-MeshData convertToMeshData(const BlenderSupport::ExtractedMesh* extracted)
-{
-    auto mesh = MeshData {};
-
-    if (extracted == nullptr)
-        return mesh;
-
-    for (auto index = 0; index < extracted->getNumVertices(); ++index)
-        mesh.vertices.add({extracted->positions[index], extracted->normals[index]});
-
-    mesh.indices = extracted->indices;
-    return mesh;
-}
 } // namespace
 
 bool isPropShape(Shape shape)
@@ -99,7 +82,12 @@ MeshData makePropMesh(Shape shape)
 {
     const auto* mesh = findPropMesh(shape);
     const auto& meshesInFile = getMeshesInFile(mesh->file);
-    return convertToMeshData(
-        BlenderSupport::findExtractedMesh(meshesInFile, mesh->material));
+    const auto* extracted =
+        BlenderSupport::findExtractedMesh(meshesInFile, mesh->material);
+
+    if (extracted == nullptr)
+        return {};
+
+    return Blocks::makeMeshGeometry<Vertex>(*extracted);
 }
 } // namespace Cows

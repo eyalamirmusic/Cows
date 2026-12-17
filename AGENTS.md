@@ -28,21 +28,37 @@ under `Apps/CowsInLove/`.
   on a `fontSizeStep` grid)
 - `Lib/cowsinlove_Engine` — knows nothing about cows. Include with the
   subdirectory: `#include "Render/Mesh.h"`.
-  - `Render/Common.h` — `using namespace eacp` and `eacp::GPU`, included by all
-    graphics code
+  - `Render/Common.h` — `using namespace eacp` and `eacp::GPU`, and `Blocks`
+    for `BlenderSupport::Blocks`, included by all graphics code. The renderer
+    is built from EACPBlenderSupport's `blender-support-blocks`: its
+    `ShadowMap` and `ShadowCasters` (the key light's map, fitted around the
+    ground under the camera's target, and its depth-only casters),
+    `sampleShadow` (hardware-compare PCF, the filter the `blocksShadowFilter`
+    override), `Shading` (`shadeStylised`, `valueNoise`, haze), the
+    `blocksToneCurve` override at its soft shoulder, `GradientSkyProgram` for
+    the sky, `InstanceLists` / `InstanceStreams` / `drawInstances` (culled
+    against a `Frustum`, one arena write per stream and one program bind per
+    batch), `uploadMesh` / `GpuMesh` and `QualityGovernor`. Cows keeps its
+    look and its own programs, composed from them
   - `Render/Palette.h` — the original's colours, and sRGB → linear
-  - `Render/Shaders` / `Shading` — the generic `ShaderProgram`s (sky, surface,
-    shadow caster, glow), and the shared shading functions (lighting, PCF
-    shadows, haze, tone curve, value noise)
-  - `Render/Lighting.h` — the light, and the uniforms lit shaders share
-  - `Render/Mesh` — procedural meshes: sphere, lathe shapes, box, wedge, and
+  - `Render/Shaders` — the surface program (`SurfaceShader`, the cow's spots
+    and the materials' emission and mist) and the glow sprites
+    (`GlowShader`); `Render/NoiseLattice` — `valueNoise` baked into a texture,
+    for the cheap ground
+  - `Render/Lighting` — the original's light, sky gradient and haze
+    (`Lighting`, as the blocks' `StylisedLight`, `SkyGradient` and `Haze`),
+    the uniforms every lit program shares (`SceneUniforms`: camera, light,
+    haze, time) and `LitProgram`, a program the key light's shadow falls on
+  - `Render/Mesh` — procedural meshes (`MeshData`, the blocks' `MeshGeometry`
+    of `PositionNormalVertex`): sphere, lathe shapes, box, wedge, and
     `makeBarrelPatch`, a piece of the barrel between latitudes, longitudes,
     two planes along its length and two across it, with an optional round hole and a rim turned in,
     for clothes cut from a body part; `Render/ShapeMeshes` — one
-    mesh per `Shape`, the game making the ones the Engine has not (the heart,
-    the pants), shared by `CowsView` and `SnapshotView`
-  - `Render/Instances` — per-instance data and per-mesh batches
-  - `Render/ShadowMap` — the key light's depth target
+    uploaded mesh per `Shape`, the game making the ones the Engine has not
+    (the heart, the pants), shared by `CowsView` and `SnapshotView`
+  - `Render/Instances` — `SurfaceInstance` (the blocks' `InstanceTransform`
+    and Cows' `SurfaceAttributes`: the spots' rest pose, colour, material,
+    mist) and `SurfaceBatch`, the blocks' `InstanceLists` by `Shape`
   - `Camera/OrbitCamera` — drag to orbit, scroll to zoom, idle drift;
     `CameraPose`, `blend` and `easeOut` for the menu's camera swing, `SwingClock`
     (the swing's step on the clock, past eacp's 0.1 s delta clamp);
@@ -173,8 +189,9 @@ under `Apps/CowsInLove/`.
     table of `Shape` → embedded `.glb` and material
     (`tools/blender/<prop>.py`, exported by EACPBlenderSupport's
     `blender_export_assets` in `Lib/cowsinlove_Actors/CMakeLists.txt` to
-    `Resources/<prop>.glb`; each file imported once through `importGltf` and
-    `extractMeshes`, one mesh per material, vertices welded), so another
+    `Resources/<prop>.glb` and embedded; each file imported once through
+    `importBundledGltf` and `extractMeshes`, one mesh per material, vertices
+    welded), so another
     Blender prop is its rows there, its `Shape`s and its script in that
     `blender_export_assets`'s `SOURCES`
   - `Props/Bale` — the round bale (`tools/blender/bale.py`, under 1,500
@@ -314,8 +331,8 @@ under `Apps/CowsInLove/`.
 - `Tests/Layout`, `Tests/Engine`, `Tests/AudioEngine`, `Tests/Actors`, `Tests/World`,
   `Tests/Game` — one NanoTest executable per library, and `Tests/CowsInLove`
   for the app's content; run with `ctest --test-dir build` or `just test`.
-  `PropMeshes/<prop>GlbMatchesItsScript` fails, without Blender, when a
-  committed `.glb` was not exported from its script as it stands.
+  `BlenderAssetFreshness.cowsinlove_Actors.<prop>` fails, without Blender,
+  when a committed `.glb` was not exported from its script as it stands.
   `Tests/Support` holds the shared `TestMain` and `SnapshotView`, which draws a
   `SurfaceBatch` (plus anything in `drawOpaque`) off-screen and saves
   `docs/shots/tests/<name>.png`; snapshot tests skip without a GPU
@@ -342,8 +359,8 @@ until the player picks one in Settings (the start menu's third item, an
 `Editor` with two rows, Quality: Auto, Low, Medium, High and Frame rate: Auto,
 30, 60, Max; each applies at once). `COWS_FPS=auto|30|60|max` forces the frame rate
 for the run whatever Settings says (`Scene/FrameRate`); `tools/perf.sh` pins it. On Auto
-with nothing measured the run starts at high, `QualityGovernor`
-(`Render/QualityGovernor`) drops tiers while the GPU's frame time is over
+with nothing measured the run starts at high, the blocks' `QualityGovernor`
+drops tiers while the GPU's frame time is over
 budget, and the tier it settles on is saved in `settings.json` and used from
 then on.
 
@@ -363,9 +380,13 @@ open "build/Apps/CowsInLove/Cows In Love.app"
 
 EACPBlenderSupport (`CMake/FindEACPBlenderSupport.cmake`) is fetched by CPM
 at a pinned commit of `eyalamirmusic/EACPBlenderSupport`'s main (today
-b7f7f18). Cows links only its CPU library, `blender-support`, to import the
-props' `.glb` files, and uses its `blender_export_assets` to export them from
-`tools/blender` while building. `-DCPM_EACPBlenderSupport_SOURCE=<path>`
+2682a3a). Cows links `blender-support-blocks`, the building blocks its
+renderer is made of (and through it the CPU library, `blender-support`, which
+imports the props' `.glb` files), and uses its `blender_export_assets` to
+export them from `tools/blender` while building; the PBR renderer is not
+built (`BLENDER_SUPPORT_BUILD_RENDER OFF`). Cows' own programs compile at run
+time, as before; the blocks' (the shadow casters, the sky) come precompiled
+where the build has the shader tools. `-DCPM_EACPBlenderSupport_SOURCE=<path>`
 builds a local checkout instead, as for eacp.
 
 Android: `cmake --preset android` (`CMakePresets.json`) configures

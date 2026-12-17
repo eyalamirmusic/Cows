@@ -25,12 +25,7 @@ namespace
 {
 int instanceCount(const SurfaceBatch& batch)
 {
-    auto count = 0;
-
-    for (const auto& list: batch.lists)
-        count += (int) list.size();
-
-    return count;
+    return batch.lists.getTotalInstances();
 }
 
 constexpr auto snapshotPitch = 0.3f;
