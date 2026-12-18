@@ -15,7 +15,7 @@ struct Burst final
         addKissHearts(batch, glows, seconds, {0.f, 3.f, 0.f});
     }
 
-    int hearts() const { return (int) batch.lists[(int) Shape::Heart].size(); }
+    int hearts() const { return batch.getNumInstances(Shape::Heart); }
 
     SurfaceBatch batch;
     Vector<GlowInstance> glows;

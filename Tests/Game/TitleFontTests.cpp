@@ -95,7 +95,7 @@ auto tTitleSnapshot = test("TitleFont/snapshot") = []
 
     view.drawOpaque = [&](RenderPass& pass, const Mat4& viewProjection)
     {
-        view.setSceneUniforms(titleShader, viewProjection);
+        view.setSceneUniforms(titleShader.scene, viewProjection);
         titleShader.placement = Mat4::scale(1.f);
         titleShader.titleColor = Palette::linear(Palette::title);
         pass.draw(titleShader);

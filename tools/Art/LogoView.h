@@ -2,7 +2,6 @@
 
 #include "Camera/OrbitCamera.h"
 #include "Render/Lighting.h"
-#include "Render/ShadowMap.h"
 #include "Title/TitleShader.h"
 
 #include <string_view>
@@ -22,7 +21,6 @@ struct LogoView final : GPUView
     TitleMesh title;
 
 private:
-    ShadowMap shadowMap;
     TitleShader titleShader;
 };
 } // namespace Cows

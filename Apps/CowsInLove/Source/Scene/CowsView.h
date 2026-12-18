@@ -11,7 +11,7 @@
 #include "Terrain/Grass.h"
 #include "Terrain/Ground.h"
 #include "Render/Lighting.h"
-#include "Render/Shading.h"
+#include "Render/NoiseLattice.h"
 #include "Render/Mesh.h"
 #include "Render/ShapeMeshes.h"
 #include "Title/MenuTitle.h"
@@ -20,13 +20,18 @@
 #include "Cow/Moo.h"
 #include "Camera/OrbitCamera.h"
 #include "Render/FrameProfile.h"
-#include "Render/QualityGovernor.h"
-#include "Render/ShadowMap.h"
 #include "Render/Shaders.h"
 #include "UI/ControlEvent.h"
 #include "UI/Hud.h"
 #include "UI/Editor.h"
 #include "UI/Menu.h"
+
+#include <EACPModelsBlocks/Culling/Frustum.h>
+#include <EACPModelsBlocks/Instances/InstanceStreams.h>
+#include <EACPModelsBlocks/Quality/QualityGovernor.h>
+#include <EACPModelsBlocks/Shadows/ShadowCasters.h>
+#include <EACPModelsBlocks/Shadows/ShadowMap.h>
+#include <EACPModelsBlocks/Sky/GradientSkyProgram.h>
 
 #include <array>
 #include <functional>
@@ -118,10 +123,12 @@ struct CowsView final : GPUView
 
     void gatherInstances(float seconds);
     Maths::Vec3 groundFocus() const;
-    void setSceneUniforms(SceneUniforms& uniforms,
-                          const Maths::Mat4& viewProjection);
+    void setSceneUniforms(const Maths::Mat4& viewProjection);
 
     void drawShadows(Frame& frame);
+    void castShadows(RenderPass& pass,
+                     const SurfaceBatch& batch,
+                     const Blocks::Frustum& fromLight);
     void drawSky(RenderPass& pass, float aspect);
     void drawGround(RenderPass& pass);
     void drawGrass(RenderPass& pass, const Maths::Mat4& viewProjection);
@@ -132,10 +139,13 @@ struct CowsView final : GPUView
     void drawMenuTitle(RenderPass& pass, float width, float height);
     void drawGlows(RenderPass& pass, const Maths::Mat4& viewProjection);
     void drawBatch(RenderPass& pass,
-                   ShaderProgram& shader,
+                   SurfaceShader& shader,
                    const SurfaceBatch& batch,
-                   const Maths::Mat4& cullWith,
-                   FrameProfile::Pass counted = FrameProfile::Pass::Scene);
+                   const Blocks::Frustum& view);
+    void prepareInstances(const SurfaceBatch& batch,
+                          const Blocks::Frustum& cullWith,
+                          Blocks::InstanceData data);
+    void countPreparedInstances(FrameProfile::Pass counted);
 
     Stages stages;
     Game game;
@@ -146,25 +156,24 @@ struct CowsView final : GPUView
     bool showedFall = false;
     Lighting lighting;
     OrbitCamera camera;
-    std::optional<ShadowMap> shadowMap;
-    Maths::Mat4 lightViewProjection;
+    Blocks::ShadowMap shadowMap;
+    Blocks::ShadowCasters<Vertex> shadowCasters;
 
     QualityPreference qualityPreference;
     FrameRate chosenFrameRate = FrameRate::Auto;
     std::optional<FrameRate> forcedFrameRate;
     std::optional<InputRecipient> lastLoggedInputRecipient;
     ShapeMeshes shapes;
-    Mesh ground;
+    Blocks::GpuMesh ground;
     TitleMesh title;
     TitleMesh menuTitleWide;
     TitleMesh menuTitleTall;
     const TitleMesh* menuTitleShown = nullptr;
 
-    SkyShader skyShader;
-    std::optional<SurfaceShader> surfaceShader;
-    std::optional<SurfaceShader> plainShader;
-    std::optional<SurfaceShader> translucentShader;
-    ShadowCasterShader shadowCaster;
+    Blocks::GradientSkyProgram skyShader;
+    SurfaceShader surfaceShader;
+    SurfaceShader plainShader {false};
+    SurfaceShader translucentShader {false};
     std::optional<GroundShader> groundShader;
     NoiseLattice noiseLattice;
     std::optional<GrassShader> grassShader;
@@ -180,12 +189,13 @@ struct CowsView final : GPUView
     Quality quality = Quality::High;
     bool qualityReady = false;
     std::optional<Quality> forcedQuality;
-    QualityGovernor governor;
+    Blocks::QualityGovernor governor;
     bool measuring = false;
     std::uint64_t lastTimedFrame = 0;
     const Vector<BladeInstance>* uploadedBlades = nullptr;
     int bladeTriangles = 0;
-    Vector<SurfaceInstance> visible;
+    Blocks::InstanceStreams<SurfaceAttributes> instanceStreams;
+    Blocks::PreparedInstances preparedInstances;
     SurfaceBatch chasms;
 
     SurfaceBatch cowBatch;

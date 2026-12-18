@@ -7,4 +7,3 @@ Cows::FontCache::size                 tests keep the cache bounded by the size g
 Cows::Flex::Tree::overflow            tests check overflow per node; the screens ask overflows()
 Cows::Flex::Size::fixed               a Layout size no screen uses yet; Tree resolves it, tests cover it
 Cows::Flex::Size::share               the same
-Cows::QualityGovernor::QualityGovernor  tests pass their own budgets

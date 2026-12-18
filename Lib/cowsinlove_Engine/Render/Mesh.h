@@ -2,21 +2,13 @@
 
 #include "Render/Common.h"
 
-#include <cstdint>
+#include <EACPModelsBlocks/Mesh/GpuMesh.h>
 
 namespace Cows
 {
-struct Vertex final
-{
-    Maths::Vec3 position;
-    Maths::Vec3 normal;
-};
-
-struct MeshData final
-{
-    Vector<Vertex> vertices;
-    Vector<std::uint32_t> indices;
-};
+// Uploaded with Blocks::uploadMesh.
+using Vertex = Blocks::PositionNormalVertex;
+using MeshData = Blocks::MeshGeometry<Vertex>;
 
 MeshData makeSphere(int rings, int segments);
 
@@ -72,19 +64,4 @@ void append(MeshData& mesh, const MeshData& part, const Maths::Mat4& transform =
 
 // So procedural meshes can ignore winding and still be back-face culled.
 void windOutward(MeshData& mesh);
-
-Maths::Mat4 normalMatrixFor(const Maths::Mat4& model);
-
-struct Mesh final
-{
-    explicit Mesh(const MeshData& data);
-
-    Buffer vertices;
-    Buffer indices;
-    int indexCount = 0;
-
-    float radius = 0.f;
-};
-
-float boundingRadius(const MeshData& data);
 } // namespace Cows

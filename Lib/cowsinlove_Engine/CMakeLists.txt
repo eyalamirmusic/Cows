@@ -1,13 +1,11 @@
 add_library(cowsinlove_Engine STATIC
         Camera/OrbitCamera.cpp
         Render/FrameProfile.cpp
-        Render/Frustum.cpp
         Render/Instances.cpp
+        Render/Lighting.cpp
         Render/Mesh.cpp
-        Render/QualityGovernor.cpp
+        Render/NoiseLattice.cpp
         Render/Shaders.cpp
-        Render/Shading.cpp
-        Render/ShadowMap.cpp
         Render/ShapeMeshes.cpp
         UI/FontCache.cpp
         UI/Hud.cpp
@@ -18,7 +16,8 @@ add_library(cowsinlove_Engine STATIC
         UI/TouchControls.cpp)
 
 target_include_directories(cowsinlove_Engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(cowsinlove_Engine PUBLIC eacp-gpu eacp-ui cowsinlove_Layout)
+target_link_libraries(cowsinlove_Engine
+        PUBLIC eacp-gpu eacp-ui eacp-models-blocks cowsinlove_Layout)
 
 set_default_target_setting(cowsinlove_Engine)
 

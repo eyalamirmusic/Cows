@@ -25,12 +25,7 @@ namespace
 {
 int instanceCount(const SurfaceBatch& batch)
 {
-    auto count = 0;
-
-    for (const auto& list: batch.lists)
-        count += (int) list.size();
-
-    return count;
+    return batch.lists.getTotalInstances();
 }
 
 constexpr auto snapshotPitch = 0.3f;
@@ -272,6 +267,7 @@ auto tBarnRoof = test("Props/barnRidgeIsTheRoofsTop") = []
 auto tBarnMesh = test("Props/barnMeshHasEveryMaterial") = []
 {
     constexpr auto mostTriangles = 15000;
+    constexpr auto exportQuantisationStep = 0.001f;
     auto vaneTop = highestTop(barnScenery()) + vaneHeight;
     auto triangles = 0;
 
@@ -288,7 +284,8 @@ auto tBarnMesh = test("Props/barnMeshHasEveryMaterial") = []
         triangles += (int) mesh.indices.size() / 3;
 
         for (const auto& vertex: mesh.vertices)
-            check(vertex.position.y >= 0.f && vertex.position.y <= vaneTop);
+            check(vertex.position.y >= -exportQuantisationStep
+                  && vertex.position.y <= vaneTop);
     }
 
     check(triangles < mostTriangles);

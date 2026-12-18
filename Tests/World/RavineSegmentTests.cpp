@@ -66,8 +66,13 @@ bool same(const Level& a, const Level& b)
 void addAll(SurfaceBatch& into, const SurfaceBatch& from)
 {
     for (auto index = 0; index < shapeCount; ++index)
-        for (const auto& instance: from.lists[index])
-            into.lists[index].add(instance);
+    {
+        const auto& instances = from.lists.instancesOf(index);
+
+        for (auto at = 0; at < instances.transforms.size(); ++at)
+            into.lists.add(
+                index, instances.transforms[at], instances.attributes[at]);
+    }
 }
 } // namespace
 
@@ -194,7 +199,7 @@ auto tUpdateMoves = test("RavineSegment/updateMovesTheColliders") = []
 
     check(distance(before, after) > 1.f);
     check(distance(after, mover.positionAt(mover.period * 0.25f)) < 1e-5f);
-    check(level.moving.lists[(int) Shape::BaleStraw].size() == 3);
+    check(level.moving.getNumInstances(Shape::BaleStraw) == 3);
 };
 
 auto tClearWindow = test("RavineSegment/eachLaneLeavesAClearWindow") = []
@@ -241,7 +246,7 @@ auto tRavineSnapshot = test("RavineSegment/snapshot") = []
     view.camera.pitch = 0.6f;
     view.camera.distance = 20.f;
 
-    auto ground = Mesh {makeGround(level, 400.f)};
+    auto ground = Blocks::uploadMesh(makeGround(level, 400.f));
     auto groundShader = GroundShader {};
     auto descriptor = RenderPipelineDescriptor {};
     descriptor.sampleCount = view.sampleCount();
@@ -253,8 +258,8 @@ auto tRavineSnapshot = test("RavineSegment/snapshot") = []
         view.setSceneUniforms(groundShader, viewProjection);
         groundShader.firstContact = Vec3 {};
         groundShader.secondContact = Vec3 {};
-        pass.bind(groundShader, ground.vertices);
-        pass.drawIndexed(ground.indices, ground.indexCount);
+        pass.bind(groundShader, *ground.vertices);
+        pass.drawIndexed(*ground.indices, ground.indexCount, ground.indexFormat);
     };
 
     auto image = snapshot(view, 640.f, 400.f, "world-ravine-seed3");

@@ -6,8 +6,9 @@
 #include "Render/Mesh.h"
 #include "Render/ShapeMeshes.h"
 #include "Render/Shaders.h"
-#include "Render/ShadowMap.h"
 
+#include <EACPModelsBlocks/Instances/InstanceStreams.h>
+#include <EACPModelsBlocks/Shadows/ShadowMap.h>
 #include <eacp/Graphics/Image/Image.h>
 
 #include <functional>
@@ -29,6 +30,8 @@ struct SnapshotView final : GPUView
 
     void setSceneUniforms(SceneUniforms& uniforms,
                           const Maths::Mat4& viewProjection);
+    // The scene's and the shadow's, which no caster has drawn into.
+    void setSceneUniforms(LitProgram& program, const Maths::Mat4& viewProjection);
 
     Lighting lighting;
     OrbitCamera camera;
@@ -43,14 +46,17 @@ struct SnapshotView final : GPUView
 
 private:
     void clearShadows(Frame& frame);
-    void draw(RenderPass& pass, SurfaceShader& shader, SurfaceBatch& instances);
+    void
+        draw(RenderPass& pass, SurfaceShader& shader, const SurfaceBatch& instances);
     void drawGlows(RenderPass& pass, const Maths::Mat4& viewProjection);
 
-    ShadowMap shadowMap;
+    Blocks::ShadowMap shadowMap;
     ShapeMeshes shapes;
     SurfaceShader surfaceShader;
     SurfaceShader translucentShader;
     GlowShader glowShader;
+    Blocks::InstanceStreams<SurfaceAttributes> instanceStreams;
+    Blocks::PreparedInstances preparedInstances;
 };
 
 // Saves docs/shots/tests/<name>.png; the image is invalid without a GPU.

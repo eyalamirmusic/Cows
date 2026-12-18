@@ -23,7 +23,8 @@ add_library(cowsinlove_Actors STATIC
         Sky/SkyDecor.cpp)
 
 target_include_directories(cowsinlove_Actors PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(cowsinlove_Actors PUBLIC cowsinlove_Engine cowsinlove_AudioEngine cowsinlove_MeshLoader Miro)
+target_link_libraries(cowsinlove_Actors
+        PUBLIC cowsinlove_Engine cowsinlove_AudioEngine Miro)
 
 set_default_target_setting(cowsinlove_Actors)
 
@@ -32,7 +33,12 @@ res_embed_add(cowsinlove_Actors
         NAMESPACE Sounds
         CATEGORY Sounds)
 
-res_embed_add(cowsinlove_Actors
-        FILES Resources/barn.mesh Resources/bale.mesh
-        NAMESPACE Models
-        CATEGORY Models)
+# Embedded for EACPModels::importBundledGltf; Tests/Actors checks the
+# committed exports against their scripts, without Blender.
+blender_export_assets(cowsinlove_Actors
+        DIRECTORY ${PROJECT_SOURCE_DIR}/tools/blender
+        SOURCES barn.py bale.py
+        DEPENDS meshkit.py
+        OUTPUT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/Resources
+        OPTIONS --quantize --meshopt --no-uvs --no-tangents
+        EMBED)

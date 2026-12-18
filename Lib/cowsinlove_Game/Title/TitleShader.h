@@ -7,9 +7,8 @@
 
 namespace Cows
 {
-struct TitleShader final
-    : ShaderProgram
-    , SceneUniforms
+// Unshadowed: the title stands over the scene.
+struct TitleShader final : Blocks::ComposedProgram
 {
     TitleShader();
 
@@ -17,10 +16,11 @@ struct TitleShader final
 
     void reflectMembers(ShaderVisitor& visitor) override
     {
-        visitScene(visitor);
+        scene.visit(visitor);
         EACP_GPU_FIELDS(visitor, placement, titleColor)
     }
 
+    SceneUniforms scene;
     Uniform<Float4x4> placement;
     Uniform<Float3> titleColor;
 };

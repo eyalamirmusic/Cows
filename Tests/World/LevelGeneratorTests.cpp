@@ -82,10 +82,19 @@ std::uint64_t hashLevelLayout(const Level& level)
     for (auto v: {level.hideout.x, level.hideout.y, level.hideout.z, hidingPlace})
         hash = mixRoundedValueIntoHash(hash, v);
 
-    for (const auto& list: level.batch.lists)
-        for (const auto& i: list)
-            for (auto v: {i.model3.x, i.model3.y, i.model3.z, i.model0.x, i.color.x})
+    for (auto mesh = 0; mesh < level.batch.lists.getNumMeshes(); ++mesh)
+    {
+        const auto& instances = level.batch.lists.instancesOf(mesh);
+
+        for (auto at = 0; at < instances.transforms.size(); ++at)
+        {
+            const auto& t = instances.transforms[at];
+            const auto& a = instances.attributes[at];
+
+            for (auto v: {t.model3.x, t.model3.y, t.model3.z, t.model0.x, a.color.x})
                 hash = mixRoundedValueIntoHash(hash, v);
+        }
+    }
 
     return hash;
 }

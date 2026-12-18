@@ -1,11 +1,10 @@
 #include "Props/PropMeshes.h"
-#include "MeshLoader/MeshBlob.h"
 
-#include <ResEmbed/ResEmbed.h>
+#include <EACPModels/Extraction/MeshExtraction.h>
+#include <EACPModels/Files/BundledAssets.h>
 
 #include <array>
 #include <map>
-#include <span>
 #include <string_view>
 
 namespace Cows
@@ -16,19 +15,19 @@ struct PropMesh final
 {
     Shape shape;
     std::string_view file;
-    std::string_view group;
+    std::string_view material;
 };
 
 constexpr std::array<PropMesh, 9> propMeshes {{
-    {Shape::BarnWall, "barn.mesh", "wall"},
-    {Shape::BarnTrim, "barn.mesh", "trim"},
-    {Shape::BarnRoof, "barn.mesh", "roof"},
-    {Shape::BarnWood, "barn.mesh", "wood"},
-    {Shape::BarnHay, "barn.mesh", "hay"},
-    {Shape::BarnMetal, "barn.mesh", "metal"},
-    {Shape::BarnTwine, "barn.mesh", "twine"},
-    {Shape::BaleStraw, "bale.mesh", "straw"},
-    {Shape::BaleTwine, "bale.mesh", "twine"},
+    {Shape::BarnWall, "barn.glb", "wall"},
+    {Shape::BarnTrim, "barn.glb", "trim"},
+    {Shape::BarnRoof, "barn.glb", "roof"},
+    {Shape::BarnWood, "barn.glb", "wood"},
+    {Shape::BarnHay, "barn.glb", "hay"},
+    {Shape::BarnMetal, "barn.glb", "metal"},
+    {Shape::BarnTwine, "barn.glb", "twine"},
+    {Shape::BaleStraw, "bale.glb", "straw"},
+    {Shape::BaleTwine, "bale.glb", "twine"},
 }};
 
 const PropMesh* findPropMesh(Shape shape)
@@ -40,38 +39,38 @@ const PropMesh* findPropMesh(Shape shape)
     return nullptr;
 }
 
-Vector<MeshGroup> readGroups(std::string_view file)
+Vector<EACPModels::ExtractedMesh>
+    importEmbeddedMeshesByMaterial(std::string_view file)
 {
-    auto resource = ResEmbed::get(std::string(file), "Models");
-    return readMeshBlob(std::as_bytes(std::span {resource.data(), resource.size()}));
+    auto processing = EACPModels::MeshProcessing {};
+    processing.weldVertices = true;
+
+    auto imported = EACPModels::importBundledGltf(std::string(file), processing);
+
+    if (!imported.model)
+        return {};
+
+    return EACPModels::extractMeshes(*imported.model);
 }
 
-const Vector<MeshGroup>& groupsOf(std::string_view file)
+const Vector<EACPModels::ExtractedMesh>& getMeshesInFile(std::string_view file)
 {
     static const auto files = []
     {
-        auto read = std::map<std::string_view, Vector<MeshGroup>> {};
+        auto imported =
+            std::map<std::string_view, Vector<EACPModels::ExtractedMesh>> {};
 
         for (const auto& mesh: propMeshes)
-            if (!read.contains(mesh.file))
-                read.emplace(mesh.file, readGroups(mesh.file));
+            if (!imported.contains(mesh.file))
+                imported.emplace(mesh.file,
+                                 importEmbeddedMeshesByMaterial(mesh.file));
 
-        return read;
+        return imported;
     }();
 
     return files.at(file);
 }
 
-MeshData toMesh(const MeshGroup& group)
-{
-    auto mesh = MeshData {};
-
-    for (auto index = 0; index < (int) group.positions.size(); ++index)
-        mesh.vertices.add({group.positions[index], group.normals[index]});
-
-    mesh.indices = group.indices;
-    return mesh;
-}
 } // namespace
 
 bool isPropShape(Shape shape)
@@ -82,6 +81,13 @@ bool isPropShape(Shape shape)
 MeshData makePropMesh(Shape shape)
 {
     const auto* mesh = findPropMesh(shape);
-    return toMesh(findGroup(groupsOf(mesh->file), mesh->group));
+    const auto& meshesInFile = getMeshesInFile(mesh->file);
+    const auto* extracted =
+        EACPModels::findExtractedMesh(meshesInFile, mesh->material);
+
+    if (extracted == nullptr)
+        return {};
+
+    return Blocks::makeMeshGeometry<Vertex>(*extracted);
 }
 } // namespace Cows

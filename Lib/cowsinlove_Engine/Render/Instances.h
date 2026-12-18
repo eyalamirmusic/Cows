@@ -2,7 +2,7 @@
 
 #include "Render/Common.h"
 
-#include <array>
+#include <EACPModelsBlocks/Instances/InstanceLists.h>
 
 namespace Cows
 {
@@ -21,16 +21,11 @@ struct Material final
     float mist = 1.f;
 };
 
-// Matrices go as columns since a vertex attribute cannot be a matrix.
-struct SurfaceInstance final
+// What the surface shaders read beside the transform, at
+// Blocks::instanceAttributesSlot. Matrices go as columns since a vertex
+// attribute cannot be a matrix.
+struct SurfaceAttributes final
 {
-    Maths::Vec4 model0;
-    Maths::Vec4 model1;
-    Maths::Vec4 model2;
-    Maths::Vec4 model3;
-    Maths::Vec4 normal0;
-    Maths::Vec4 normal1;
-    Maths::Vec4 normal2;
     // The rest pose, so spots stay painted on while the cow hops and squashes.
     Maths::Vec4 pattern0;
     Maths::Vec4 pattern1;
@@ -39,6 +34,12 @@ struct SurfaceInstance final
     Maths::Vec4 color;
     Maths::Vec4 material;
     float mist = 1.f;
+};
+
+struct SurfaceInstance final
+{
+    Blocks::InstanceTransform transform;
+    SurfaceAttributes attributes;
 };
 
 SurfaceInstance makeInstance(const Maths::Mat4& model,
@@ -93,19 +94,26 @@ enum class Shape
 
 constexpr auto shapeCount = 27;
 
+// The mesh a shape's instances draw in ShapeMeshes, and its list in a batch.
+constexpr int getShapeIndex(Shape shape)
+{
+    return static_cast<int>(shape);
+}
+
 struct SurfaceBatch final
 {
     void add(Shape shape, const SurfaceInstance& instance)
     {
-        lists[(int) shape].add(instance);
+        lists.add(getShapeIndex(shape), instance.transform, instance.attributes);
     }
 
-    void clear()
+    void clear() { lists.clear(); }
+
+    int getNumInstances(Shape shape) const
     {
-        for (auto& list: lists)
-            list.clear();
+        return lists.getNumInstances(getShapeIndex(shape));
     }
 
-    std::array<Vector<SurfaceInstance>, shapeCount> lists;
+    Blocks::InstanceLists<SurfaceAttributes> lists {shapeCount};
 };
 } // namespace Cows

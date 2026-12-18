@@ -1,5 +1,7 @@
 #include "Render/Mesh.h"
 
+#include <EACPModels/Maths/NormalMatrix.h>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -37,19 +39,6 @@ void addFace(MeshData& mesh, Vec3 inside, std::initializer_list<Vec3> corners)
         mesh.indices.add({base,
                           base + (std::uint32_t) corner,
                           base + (std::uint32_t) corner + 1});
-}
-
-Buffer makeVertexBuffer(const MeshData& data)
-{
-    auto bytes = (int) (sizeof(Vertex) * data.vertices.size());
-    return Device::shared().makeBuffer(data.vertices.data(), bytes);
-}
-
-Buffer makeIndexBuffer(const MeshData& data)
-{
-    auto bytes = (int) (sizeof(std::uint32_t) * data.indices.size());
-    return Device::shared().makeBuffer(
-        data.indices.data(), bytes, BufferUsage::Index);
 }
 
 void addGrid(MeshData& mesh, int rows, int columns)
@@ -531,7 +520,7 @@ MeshData makePlane(float size)
 void append(MeshData& mesh, const MeshData& part, const Mat4& transform)
 {
     auto base = (std::uint32_t) mesh.vertices.size();
-    auto normals = normalMatrixFor(transform);
+    auto normals = EACPModels::normalMatrixFor(transform);
 
     for (const auto& vertex: part.vertices)
         mesh.vertices.add({transformPoint(transform, vertex.position),
@@ -561,26 +550,4 @@ void windOutward(MeshData& mesh)
     }
 }
 
-Mat4 normalMatrixFor(const Mat4& model)
-{
-    return model.inverted().transposed();
-}
-
-Mesh::Mesh(const MeshData& data)
-    : vertices(makeVertexBuffer(data))
-    , indices(makeIndexBuffer(data))
-    , indexCount(data.indices.size())
-    , radius(boundingRadius(data))
-{
-}
-
-float boundingRadius(const MeshData& data)
-{
-    auto furthest = 0.f;
-
-    for (const auto& vertex: data.vertices)
-        furthest = std::max(furthest, length(vertex.position));
-
-    return furthest;
-}
 } // namespace Cows

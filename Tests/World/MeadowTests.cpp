@@ -115,7 +115,7 @@ auto tMeadowSnapshot = test("Meadow/snapshot") = []
     view.camera.fieldOfView = radians(100.f);
     view.camera.leastWidth = radians(100.f);
 
-    auto ground = Mesh {makePlane(260.f)};
+    auto ground = Blocks::uploadMesh(makePlane(260.f));
     auto groundShader = GroundShader {};
     auto descriptor = RenderPipelineDescriptor {};
     descriptor.sampleCount = view.sampleCount();
@@ -127,8 +127,8 @@ auto tMeadowSnapshot = test("Meadow/snapshot") = []
         view.setSceneUniforms(groundShader, viewProjection);
         groundShader.firstContact = Vec3 {};
         groundShader.secondContact = Vec3 {};
-        pass.bind(groundShader, ground.vertices);
-        pass.drawIndexed(ground.indices, ground.indexCount);
+        pass.bind(groundShader, *ground.vertices);
+        pass.drawIndexed(*ground.indices, ground.indexCount, ground.indexFormat);
     };
 
     auto image = snapshot(view, 400.f, 300.f, "world-meadow-seed3");

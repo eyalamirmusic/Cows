@@ -1,4 +1,4 @@
-# Usage: blender -b --factory-startup --python tools/blender/barn.py -- <out.mesh>
+# Exported to Lib/cowsinlove_Actors/Resources/barn.glb by blender_export_assets.
 # Written in the game's space (x right, y up, front facing -z).
 
 import math
@@ -791,7 +791,6 @@ def build_cupola():
 
 
 def main():
-    path = sys.argv[sys.argv.index("--") + 1]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     build_walls()
     build_corner_boards()
@@ -807,7 +806,7 @@ def main():
     build_ladder()
     build_lantern()
     build_cupola()
-    finish(path, MATERIALS, "barn")
+    finish(MATERIALS, "barn")
 
 
 main()

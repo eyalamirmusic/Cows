@@ -101,41 +101,31 @@ void SnapshotView::render(Frame& frame)
 
 void SnapshotView::clearShadows(Frame& frame)
 {
-    auto descriptor = RenderPassDescriptor {};
-    descriptor.clearColor = Graphics::Color {1.f, 1.f, 1.f};
-    auto pass = frame.beginPass(shadowMap.texture, descriptor);
+    shadowMap.fitAround(lighting.light.towardKey, camera.target);
+    auto pass = shadowMap.beginCasterPass(frame);
 }
 
 void SnapshotView::setSceneUniforms(SceneUniforms& uniforms,
                                     const Mat4& viewProjection)
 {
-    uniforms.setLighting(lighting);
-    uniforms.viewProjection = viewProjection;
-    uniforms.lightViewProjection =
-        shadowMap.lightViewProjection(lighting.keyDirection, camera.target);
-    uniforms.eyePosition = camera.eye();
-    uniforms.time = time;
-    uniforms.shadowMap = shadowMap.texture;
+    uniforms.set(lighting, viewProjection, camera.eye(), time);
+}
+
+void SnapshotView::setSceneUniforms(LitProgram& program, const Mat4& viewProjection)
+{
+    program.setUniforms(lighting, viewProjection, camera.eye(), time, shadowMap);
 }
 
 void SnapshotView::draw(RenderPass& pass,
                         SurfaceShader& shader,
-                        SurfaceBatch& instances)
+                        const SurfaceBatch& instances)
 {
-    for (auto index = 0; index < shapeCount; ++index)
-    {
-        const auto& list = instances.lists[index];
-
-        if (list.empty())
-            continue;
-
-        const auto& mesh = shapes[(Shape) index];
-
-        shader.setInstances(1, list.data(), list.size());
-        pass.bind(shader, mesh.vertices);
-        shader.bindInstances(pass);
-        pass.drawIndexedInstanced(mesh.indices, mesh.indexCount, list.size());
-    }
+    instanceStreams.prepare(instances.lists,
+                            shapes.getBoundingSpheres(),
+                            nullptr,
+                            Blocks::InstanceData::TransformsAndAttributes,
+                            preparedInstances);
+    Blocks::drawInstances(pass, shader, shapes.getMeshes(), preparedInstances);
 }
 
 void SnapshotView::drawGlows(RenderPass& pass, const Mat4& viewProjection)
@@ -143,10 +133,10 @@ void SnapshotView::drawGlows(RenderPass& pass, const Mat4& viewProjection)
     if (glows.empty())
         return;
 
-    glowShader.viewProjection = viewProjection;
+    glowShader.camera.set(viewProjection, camera.eye());
+    glowShader.haze.set(lighting.haze);
     glowShader.cameraRight = camera.right();
     glowShader.cameraUp = camera.up();
-    glowShader.eyePosition = camera.eye();
     glowShader.setInstances(1, glows.data(), glows.size());
 
     pass.drawInstanced(glowShader, glows.size());

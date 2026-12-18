@@ -1,7 +1,8 @@
 #include "Terrain/Grass.h"
 
 #include "Props/Props.h"
-#include "Render/Frustum.h"
+
+#include <EACPModelsBlocks/Culling/Frustum.h>
 
 #include <algorithm>
 
@@ -166,6 +167,7 @@ Vector<GrassDraw> planGrass(Vec2 focus,
     };
 
     auto placed = Vector<Placed> {};
+    auto view = Blocks::Frustum::fromViewProjection(viewProjection);
 
     for (auto x = -density.tilesAround; x < density.tilesAround; ++x)
         for (auto z = -density.tilesAround; z < density.tilesAround; ++z)
@@ -176,7 +178,7 @@ Vector<GrassDraw> planGrass(Vec2 focus,
                               bladeReach,
                               at.y + meadowTile + bladeReach};
 
-            if (!boxInView(viewProjection, low, high))
+            if (!view.containsBox(EACPModels::Bounds {low, high}))
                 continue;
 
             auto distance = distanceToTile(ground, at);

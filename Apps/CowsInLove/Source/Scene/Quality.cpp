@@ -66,8 +66,10 @@ QualitySettings getSettingsForQuality(Quality quality)
     settings.samples = 1;
     settings.renderScale = 0.5f;
     settings.meshDetail = 0.5f;
-    settings.shadowTaps = 4;
-    settings.shadowResolution = 1024;
+    settings.shadows.size = 1024;
+    settings.shadows.filter = Blocks::ShadowFilter::Taps4;
+    // Half the texels, so the taps spread as far as High's do.
+    settings.shadows.filterRadiusTexels = 1.5f;
     settings.grass.tilesAround = 1;
     settings.grass.nearShare = 0.15f;
     settings.grass.farShare = 0.f;

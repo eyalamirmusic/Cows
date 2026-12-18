@@ -10,14 +10,13 @@ namespace Cows
 // Contacts are (x, z, strength); cheapNoise: two `noise` fetches, not 16 sines.
 struct GroundShader final : LitProgram
 {
-    explicit GroundShader(int shadowTapsToUse = fullShadowTaps,
-                          bool cheapNoiseToUse = false);
+    explicit GroundShader(bool cheapNoiseToUse = false);
 
     void define() override;
 
     void reflectMembers(ShaderVisitor& visitor) override
     {
-        visitScene(visitor);
+        LitProgram::reflectMembers(visitor);
         EACP_GPU_FIELDS(visitor, firstContact, secondContact, noise)
     }
 
@@ -29,14 +28,13 @@ struct GroundShader final : LitProgram
 
 struct GrassShader final : LitProgram
 {
-    explicit GrassShader(int shadowTapsToUse = fullShadowTaps,
-                         bool quickNoiseToUse = false);
+    explicit GrassShader(bool quickNoiseToUse = false);
 
     void define() override;
 
     void reflectMembers(ShaderVisitor& visitor) override
     {
-        visitScene(visitor);
+        LitProgram::reflectMembers(visitor);
         EACP_GPU_FIELDS(visitor, patchOffset)
     }
 

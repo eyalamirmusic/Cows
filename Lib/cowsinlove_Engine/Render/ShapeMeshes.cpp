@@ -57,11 +57,8 @@ MeshData makeSolid(Shape shape,
 ShapeMeshes::ShapeMeshes(const std::function<MeshData(Shape)>& content, float detail)
 {
     for (auto index = 0; index < shapeCount; ++index)
-        meshes.add(Mesh {makeSolid((Shape) index, content, detail)});
-}
+        meshes.add(Blocks::uploadMesh(makeSolid((Shape) index, content, detail)));
 
-const Mesh& ShapeMeshes::operator[](Shape shape) const
-{
-    return meshes[(int) shape];
+    boundingSpheres = Blocks::boundingSpheresOf(meshes);
 }
 } // namespace Cows
