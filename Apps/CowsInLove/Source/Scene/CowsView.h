@@ -26,12 +26,12 @@
 #include "UI/Editor.h"
 #include "UI/Menu.h"
 
-#include <BlenderSupportBlocks/Culling/Frustum.h>
-#include <BlenderSupportBlocks/Instances/InstanceStreams.h>
-#include <BlenderSupportBlocks/Quality/QualityGovernor.h>
-#include <BlenderSupportBlocks/Shadows/ShadowCasters.h>
-#include <BlenderSupportBlocks/Shadows/ShadowMap.h>
-#include <BlenderSupportBlocks/Sky/GradientSkyProgram.h>
+#include <EACPModelsBlocks/Culling/Frustum.h>
+#include <EACPModelsBlocks/Instances/InstanceStreams.h>
+#include <EACPModelsBlocks/Quality/QualityGovernor.h>
+#include <EACPModelsBlocks/Shadows/ShadowCasters.h>
+#include <EACPModelsBlocks/Shadows/ShadowMap.h>
+#include <EACPModelsBlocks/Sky/GradientSkyProgram.h>
 
 #include <array>
 #include <functional>

@@ -7,8 +7,8 @@
 #include "Render/ShapeMeshes.h"
 #include "Render/Shaders.h"
 
-#include <BlenderSupportBlocks/Instances/InstanceStreams.h>
-#include <BlenderSupportBlocks/Shadows/ShadowMap.h>
+#include <EACPModelsBlocks/Instances/InstanceStreams.h>
+#include <EACPModelsBlocks/Shadows/ShadowMap.h>
 #include <eacp/Graphics/Image/Image.h>
 
 #include <functional>

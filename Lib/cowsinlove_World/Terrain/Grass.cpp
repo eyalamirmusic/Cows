@@ -2,7 +2,7 @@
 
 #include "Props/Props.h"
 
-#include <BlenderSupportBlocks/Culling/Frustum.h>
+#include <EACPModelsBlocks/Culling/Frustum.h>
 
 #include <algorithm>
 
@@ -178,7 +178,7 @@ Vector<GrassDraw> planGrass(Vec2 focus,
                               bladeReach,
                               at.y + meadowTile + bladeReach};
 
-            if (!view.containsBox(BlenderSupport::Bounds {low, high}))
+            if (!view.containsBox(EACPModels::Bounds {low, high}))
                 continue;
 
             auto distance = distanceToTile(ground, at);

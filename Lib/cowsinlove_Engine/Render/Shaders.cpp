@@ -1,7 +1,7 @@
 #include "Render/Shaders.h"
 
-#include <BlenderSupportBlocks/Instances/InstanceTransform.h>
-#include <BlenderSupportBlocks/Shading/ToneCurve.h>
+#include <EACPModelsBlocks/Instances/InstanceTransform.h>
+#include <EACPModelsBlocks/Shading/ToneCurve.h>
 
 using namespace Maths;
 

@@ -1,6 +1,6 @@
 #include "Render/Mesh.h"
 
-#include <BlenderSupport/Maths/NormalMatrix.h>
+#include <EACPModels/Maths/NormalMatrix.h>
 
 #include <algorithm>
 #include <array>
@@ -520,7 +520,7 @@ MeshData makePlane(float size)
 void append(MeshData& mesh, const MeshData& part, const Mat4& transform)
 {
     auto base = (std::uint32_t) mesh.vertices.size();
-    auto normals = BlenderSupport::normalMatrixFor(transform);
+    auto normals = EACPModels::normalMatrixFor(transform);
 
     for (const auto& vertex: part.vertices)
         mesh.vertices.add({transformPoint(transform, vertex.position),

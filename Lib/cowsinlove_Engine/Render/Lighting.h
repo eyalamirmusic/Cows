@@ -2,10 +2,10 @@
 
 #include "Render/Common.h"
 
-#include <BlenderSupportBlocks/Program/ComposedProgram.h>
-#include <BlenderSupportBlocks/Shading/SceneUniforms.h>
-#include <BlenderSupportBlocks/Shadows/ShadowMap.h>
-#include <BlenderSupportBlocks/Shadows/ShadowReceiver.h>
+#include <EACPModelsBlocks/Program/ComposedProgram.h>
+#include <EACPModelsBlocks/Shading/SceneUniforms.h>
+#include <EACPModelsBlocks/Shadows/ShadowMap.h>
+#include <EACPModelsBlocks/Shadows/ShadowReceiver.h>
 
 namespace Cows
 {

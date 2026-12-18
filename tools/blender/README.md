@@ -14,7 +14,7 @@ material a `Shape` in the game (`Props/PropMeshes` lists them):
 
 ## Exporting
 
-EACPBlenderSupport's `blender_export_assets` (in
+EACPModels' `blender_export_assets` (in
 `Lib/cowsinlove_Actors/CMakeLists.txt`) exports each script to
 `Lib/cowsinlove_Actors/Resources/<prop>.glb` while building: Blender runs
 headless in an empty scene, runs the script, then the library's
@@ -27,10 +27,10 @@ export is written back over the committed one, ready to commit. The `.glb`
 files are committed, so a build never needs Blender.
 
 Blender is found through the `BLENDER_EXECUTABLE` cache variable, else the
-`BLENDER_SUPPORT_BLENDER` environment variable (either may name a
+`EACP_MODELS_BLENDER` environment variable (either may name a
 `Blender.app`), else `blender` on `PATH`, else where the installers put it
 (`/Applications/Blender.app` on macOS). Configuring says which one it uses,
-or that it uses the committed files. `-DBLENDER_SUPPORT_EXPORT_ASSETS=OFF`
+or that it uses the committed files. `-DEACP_MODELS_EXPORT_ASSETS=OFF`
 uses the committed files even where Blender is found.
 
 So to change a prop:

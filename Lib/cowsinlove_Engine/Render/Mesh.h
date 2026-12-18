@@ -2,7 +2,7 @@
 
 #include "Render/Common.h"
 
-#include <BlenderSupportBlocks/Mesh/GpuMesh.h>
+#include <EACPModelsBlocks/Mesh/GpuMesh.h>
 
 namespace Cows
 {

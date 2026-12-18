@@ -1,7 +1,7 @@
 #include "Props/PropMeshes.h"
 
-#include <BlenderSupport/Extraction/MeshExtraction.h>
-#include <BlenderSupport/Files/BundledAssets.h>
+#include <EACPModels/Extraction/MeshExtraction.h>
+#include <EACPModels/Files/BundledAssets.h>
 
 #include <array>
 #include <map>
@@ -39,26 +39,26 @@ const PropMesh* findPropMesh(Shape shape)
     return nullptr;
 }
 
-Vector<BlenderSupport::ExtractedMesh>
+Vector<EACPModels::ExtractedMesh>
     importEmbeddedMeshesByMaterial(std::string_view file)
 {
-    auto processing = BlenderSupport::MeshProcessing {};
+    auto processing = EACPModels::MeshProcessing {};
     processing.weldVertices = true;
 
-    auto imported = BlenderSupport::importBundledGltf(std::string(file), processing);
+    auto imported = EACPModels::importBundledGltf(std::string(file), processing);
 
     if (!imported.model)
         return {};
 
-    return BlenderSupport::extractMeshes(*imported.model);
+    return EACPModels::extractMeshes(*imported.model);
 }
 
-const Vector<BlenderSupport::ExtractedMesh>& getMeshesInFile(std::string_view file)
+const Vector<EACPModels::ExtractedMesh>& getMeshesInFile(std::string_view file)
 {
     static const auto files = []
     {
         auto imported =
-            std::map<std::string_view, Vector<BlenderSupport::ExtractedMesh>> {};
+            std::map<std::string_view, Vector<EACPModels::ExtractedMesh>> {};
 
         for (const auto& mesh: propMeshes)
             if (!imported.contains(mesh.file))
@@ -83,7 +83,7 @@ MeshData makePropMesh(Shape shape)
     const auto* mesh = findPropMesh(shape);
     const auto& meshesInFile = getMeshesInFile(mesh->file);
     const auto* extracted =
-        BlenderSupport::findExtractedMesh(meshesInFile, mesh->material);
+        EACPModels::findExtractedMesh(meshesInFile, mesh->material);
 
     if (extracted == nullptr)
         return {};

@@ -17,7 +17,7 @@ add_library(cowsinlove_Engine STATIC
 
 target_include_directories(cowsinlove_Engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(cowsinlove_Engine
-        PUBLIC eacp-gpu eacp-ui blender-support-blocks cowsinlove_Layout)
+        PUBLIC eacp-gpu eacp-ui eacp-models-blocks cowsinlove_Layout)
 
 set_default_target_setting(cowsinlove_Engine)
 

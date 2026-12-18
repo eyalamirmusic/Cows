@@ -29,8 +29,8 @@ under `Apps/CowsInLove/`.
 - `Lib/cowsinlove_Engine` — knows nothing about cows. Include with the
   subdirectory: `#include "Render/Mesh.h"`.
   - `Render/Common.h` — `using namespace eacp` and `eacp::GPU`, and `Blocks`
-    for `BlenderSupport::Blocks`, included by all graphics code. The renderer
-    is built from EACPBlenderSupport's `blender-support-blocks`: its
+    for `EACPModels::Blocks`, included by all graphics code. The renderer
+    is built from EACPModels' `eacp-models-blocks`: its
     `ShadowMap` and `ShadowCasters` (the key light's map, fitted around the
     ground under the camera's target, and its depth-only casters),
     `sampleShadow` (hardware-compare PCF, the filter the `blocksShadowFilter`
@@ -187,7 +187,7 @@ under `Apps/CowsInLove/`.
     the meshes `ShapeMeshes` leaves to the game, the cow's (`cowMeshes`) and
     the props'. `Props/PropMeshes` — the props modelled in Blender: one
     table of `Shape` → embedded `.glb` and material
-    (`tools/blender/<prop>.py`, exported by EACPBlenderSupport's
+    (`tools/blender/<prop>.py`, exported by EACPModels'
     `blender_export_assets` in `Lib/cowsinlove_Actors/CMakeLists.txt` to
     `Resources/<prop>.glb` and embedded; each file imported once through
     `importBundledGltf` and `extractMeshes`, one mesh per material, vertices
@@ -378,15 +378,15 @@ cmake --build build
 open "build/Apps/CowsInLove/Cows In Love.app"
 ```
 
-EACPBlenderSupport (`CMake/FindEACPBlenderSupport.cmake`) is fetched by CPM
-at a pinned commit of `eyalamirmusic/EACPBlenderSupport`'s main (today
-2682a3a). Cows links `blender-support-blocks`, the building blocks its
-renderer is made of (and through it the CPU library, `blender-support`, which
-imports the props' `.glb` files), and uses its `blender_export_assets` to
-export them from `tools/blender` while building; the PBR renderer is not
-built (`BLENDER_SUPPORT_BUILD_RENDER OFF`). Cows' own programs compile at run
-time, as before; the blocks' (the shadow casters, the sky) come precompiled
-where the build has the shader tools. `-DCPM_EACPBlenderSupport_SOURCE=<path>`
+EACPModels (`CMake/FindEACPModels.cmake`) is fetched by CPM at a pinned
+commit of `eyalamirmusic/EACPModels`'s main (today 950d23c). Cows links
+`eacp-models-blocks`, the building blocks its renderer is made of (and
+through it the CPU library, `eacp-models`, which imports the props' `.glb`
+files), and uses its `blender_export_assets` to export them from
+`tools/blender` while building; the PBR renderer is not built
+(`EACP_MODELS_BUILD_RENDER OFF`). Cows' own programs compile at run time, as
+before; the blocks' (the shadow casters, the sky) come precompiled where the
+build has the shader tools. `-DCPM_EACPModels_SOURCE=<path>`
 builds a local checkout instead, as for eacp.
 
 Android: `cmake --preset android` (`CMakePresets.json`) configures

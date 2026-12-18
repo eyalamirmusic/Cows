@@ -2,7 +2,7 @@
 
 #include "Terrain/Grass.h"
 
-#include <BlenderSupportBlocks/Shadows/ShadowMap.h>
+#include <EACPModelsBlocks/Shadows/ShadowMap.h>
 #include <Miro/Reflect.h>
 
 #include <array>

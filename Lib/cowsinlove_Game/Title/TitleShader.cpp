@@ -1,7 +1,7 @@
 #include "Title/TitleShader.h"
 #include "Animation/Choreography.h"
 
-#include <BlenderSupportBlocks/Shading/ToneCurve.h>
+#include <EACPModelsBlocks/Shading/ToneCurve.h>
 
 using namespace Maths;
 

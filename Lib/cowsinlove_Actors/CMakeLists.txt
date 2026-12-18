@@ -33,7 +33,7 @@ res_embed_add(cowsinlove_Actors
         NAMESPACE Sounds
         CATEGORY Sounds)
 
-# Embedded for BlenderSupport::importBundledGltf; Tests/Actors checks the
+# Embedded for EACPModels::importBundledGltf; Tests/Actors checks the
 # committed exports against their scripts, without Blender.
 blender_export_assets(cowsinlove_Actors
         DIRECTORY ${PROJECT_SOURCE_DIR}/tools/blender

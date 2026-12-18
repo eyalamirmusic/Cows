@@ -1,5 +1,5 @@
-#include <BlenderSupport/Extraction/MeshExtraction.h>
-#include <BlenderSupport/Files/BundledAssets.h>
+#include <EACPModels/Extraction/MeshExtraction.h>
+#include <EACPModels/Files/BundledAssets.h>
 
 #include <NanoTest/NanoTest.h>
 
@@ -14,21 +14,21 @@ namespace
 void checkEmbeddedGlbHoldsExactlyTheseMaterials(
     const std::string& file, std::initializer_list<const char*> materials)
 {
-    check(BlenderSupport::bundledAssetBytes(file).has_value());
+    check(EACPModels::bundledAssetBytes(file).has_value());
 
-    auto imported = BlenderSupport::importBundledGltf(file);
+    auto imported = EACPModels::importBundledGltf(file);
     check(imported.model.has_value());
 
     if (!imported.model)
         return;
 
-    auto meshes = BlenderSupport::extractMeshes(*imported.model);
+    auto meshes = EACPModels::extractMeshes(*imported.model);
     auto numMaterials = static_cast<int>(materials.size());
     check(meshes.size() == numMaterials);
 
     for (auto material: materials)
     {
-        const auto* mesh = BlenderSupport::findExtractedMesh(meshes, material);
+        const auto* mesh = EACPModels::findExtractedMesh(meshes, material);
         check(mesh != nullptr);
 
         if (mesh == nullptr)
