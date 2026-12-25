@@ -1,6 +1,6 @@
 #include "SamplePlayer.h"
 
-#include <eacp/Core/App/App.h>
+#include <eacp/Core/App/AppEvents.h>
 #include <eacp/Core/Utils/Logging.h>
 #include <eacp/Core/Maths/Constants.h>
 
